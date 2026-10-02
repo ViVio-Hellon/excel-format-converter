@@ -1,0 +1,292 @@
+"""bridge.vbs の起動と、受け渡しファイルの読み書き。
+
+- `read_book(path)`      旧書式ブック → 格子(`tenki.model.Book`)。Excel を使う
+- `write_plan(plan, path)` 配置計画 → bridge.vbs が読む TSV
+- `apply_plan(...)`      原紙のコピーに配置計画を当てて .xlsx を保存。Excel を使う
+- `read_template(path)`  原紙 .xlsx のセル値(ラベル検証用)。Excel を使わない(標準ライブラリ)
+"""
+from __future__ import annotations
+
+import shutil
+import subprocess
+import sys
+import tempfile
+import zipfile
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Optional
+
+from .. import config
+from ..logging_utils import get_logger
+from ..tenki import rules
+from ..tenki.logbook import HEADER
+from ..tenki.model import Book, book_from_dict, sheet_from_dict, Sheet
+from ..tenki.placer import Plan
+
+log = get_logger("excel_bridge")
+
+BRIDGE_VBS = Path(__file__).resolve().parent / "bridge.vbs"
+
+
+class BridgeError(RuntimeError):
+    """cscript / Excel が動かなかった。文言はそのまま画面に出す。"""
+
+
+# ------------------------------------------------------------------ cscript
+def cscript_path() -> str:
+    """`cscript.exe` の場所。Windows 以外では見つからない。"""
+    found = shutil.which("cscript") or shutil.which("cscript.exe")
+    if found:
+        return found
+    import os
+    windir = os.environ.get("WINDIR") or os.environ.get("SystemRoot")
+    if windir:
+        cand = Path(windir) / "System32" / "cscript.exe"
+        if cand.is_file():
+            return str(cand)
+    raise BridgeError("cscript.exe が見つかりません。書式変換は Excel の入った Windows でだけ動きます。")
+
+
+def _decode(data: bytes) -> str:
+    for enc in ("cp932", "utf-8"):
+        try:
+            return data.decode(enc).strip()
+        except UnicodeDecodeError:
+            continue
+    return data.decode("utf-8", "replace").strip()
+
+
+def _run(args: list[str], what: str, timeout_sec: float) -> None:
+    cmd = [cscript_path(), "//nologo", str(BRIDGE_VBS), *args]
+    log.info("Excel ブリッジ(%s): %s", what, " ".join(cmd))
+    try:
+        proc = subprocess.run(cmd, capture_output=True, timeout=timeout_sec,
+                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except subprocess.TimeoutExpired:
+        raise BridgeError(f"{what}が {timeout_sec:.0f} 秒で終わりませんでした。"
+                          "Excel が確認の窓を出して止まっていないか、タスクマネージャーで確かめてください。") from None
+    if proc.returncode != 0:
+        err = _decode(proc.stderr) or _decode(proc.stdout)
+        hint = {3: "ファイルが見つかりません。", 4: "Excel を起動できませんでした。Excel が入っているか確かめてください。",
+                5: "ブックを開けませんでした。ほかの人が開いていないか、壊れていないかを確かめてください。",
+                6: f"原紙にシート「{rules.SHEET_TPL}」がありません。"}.get(proc.returncode, "")
+        raise BridgeError(f"{what}に失敗しました(終了コード {proc.returncode})。{hint}\n{err}")
+
+
+# ------------------------------------------------------------------ 受け渡しの書式
+def esc(s: str) -> str:
+    return s.replace("\\", "\\\\").replace("\t", "\\t").replace("\r", "\\r").replace("\n", "\\n")
+
+
+def unesc(s: str) -> str:
+    out, i, n = [], 0, len(s)
+    while i < n:
+        ch = s[i]
+        if ch == "\\" and i + 1 < n and s[i + 1] in "tnr\\":
+            out.append({"t": "\t", "n": "\n", "r": "\r", "\\": "\\"}[s[i + 1]])
+            i += 2
+        else:
+            out.append(ch)
+            i += 1
+    return "".join(out)
+
+
+def _read_text(path: Path) -> str:
+    raw = path.read_bytes()
+    if raw.startswith(b"\xff\xfe") or raw.startswith(b"\xfe\xff"):
+        return raw.decode("utf-16")
+    return raw.decode("utf-8-sig")
+
+
+def _lines(path: Path) -> list[str]:
+    """行に切る。`str.splitlines()` は NEL や U+2028 でも切るので使わない。"""
+    text = _read_text(path).replace("\r\n", "\n")
+    return [ln for ln in text.split("\n") if ln]
+
+
+def parse_read_output(path: Path, source: str = "") -> dict[str, Any]:
+    """bridge.vbs read の出力 → `book_from_dict` が受ける形。"""
+    sheets: list[dict[str, Any]] = []
+    cur: Optional[dict[str, Any]] = None
+    for line in _lines(path):
+        p = line.split("\t")
+        tag = p[0]
+        if tag == "S":
+            cur = {"name": unesc(p[2]), "visible": p[3] == "1", "used": [int(x) for x in p[4:8]],
+                   "cells": [], "merges": [], "shapes": []}
+            sheets.append(cur)
+        elif cur is None:
+            raise BridgeError(f"読み取り結果の形が想定と違います: {line[:40]}")
+        elif tag == "C":
+            bold = None if p[5] == "" else p[5] == "1"
+            color = None if p[6] == "" else p[6].upper()
+            cur["cells"].append([int(p[1]), int(p[2]), p[3], unesc(p[4]), bold, color])
+        elif tag == "M":
+            cur["merges"].append([int(x) for x in p[1:5]])
+        elif tag == "P":
+            cur["shapes"].append({"index": int(p[1]), "name": unesc(p[2]), "type": int(p[3]),
+                                  "top": float(p[4]), "left": float(p[5]), "visible": p[6] == "1"})
+    return {"source": source, "sheets": sheets}
+
+
+def _font_fields(font: Optional[dict[str, Any]]) -> list[str]:
+    if not font:
+        return ["0", "", ""]
+    bold = "" if font.get("bold") is None else ("1" if font["bold"] else "0")
+    return ["1", bold, font.get("color") or ""]
+
+
+def _value_fields(value: Any) -> list[str]:
+    if value is None:
+        return ["e", ""]
+    if isinstance(value, bool):
+        return ["s", "True" if value else "False"]
+    if isinstance(value, (int, float)):
+        return ["n", repr(float(value)) if isinstance(value, float) else str(value)]
+    return ["s", esc(str(value))]
+
+
+def plan_lines(plan: Plan) -> list[str]:
+    """配置計画 → bridge.vbs apply が読む行。"""
+    out = ["\t".join(["names", esc(rules.SHEET_OUTPUT_BASE), esc(rules.SHEET_LOG_BASE), esc(rules.SHEET_TPL)]),
+           "\t".join(["opt", "keep_system", "1" if plan.log.keep_system_rows else "0"]),
+           "\t".join(["loghead", *[esc(h) for h in HEADER]])]
+    for op in plan.ops:
+        kind = op["op"]
+        if kind == "start":
+            clear = op["clear"] or ["", ""]
+            out.append("\t".join(["start", str(op["delete_from_row"]), str(clear[0]), str(clear[1])]))
+        elif kind == "add_page":
+            clear = op["clear"] or ["", ""]
+            out.append("\t".join(["page", str(op["page"]), str(op["top"]), str(clear[0]), str(clear[1]),
+                                  str(rules.TPL_P2_ROW_FROM), str(rules.TPL_P2_ROW_TO)]))
+        elif kind == "write":
+            out.append("\t".join(["write", op["cell"], *_value_fields(op["value"]), *_font_fields(op["font"])]))
+        elif kind == "page_number":
+            out.append("\t".join(["write", op["cell"], *_value_fields(op["value"]), *_font_fields(None)]))
+        elif kind in ("unmerge", "merge"):
+            out.append("\t".join([kind, op["range"]]))
+        elif kind == "shape":
+            out.append("\t".join(["shape", str(op["ref"]), esc(op["sheet"]), str(op["index"]), str(op["page_row"]),
+                                  repr(float(op["top"])), repr(float(op["left"]))]))
+        elif kind == "log":
+            ref = "" if op.get("shape_ref") is None else str(op["shape_ref"])
+            page_label = f"{op['page']}枚目" if op["page"] > 0 else ""
+            placed = f"{op['placed_row']}行目" if op["placed_row"] > 0 else ""
+            out.append("\t".join(["log", str(op["page"]), esc(op["name"]), esc(op["result"]), esc(op["position"] or ""),
+                                  str(op["placed_row"]), ref, esc(op.get("result_copy_fail", "")),
+                                  esc(op.get("result_paste_fail", "")), esc(page_label), esc(placed)]))
+        elif kind == "print_area":
+            out.append("\t".join(["printarea", op["range"]]))
+        else:
+            raise ValueError(f"知らない操作: {kind}")
+    return out
+
+
+def write_plan(plan: Plan, path: Path) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(("\r\n".join(plan_lines(plan)) + "\r\n").encode("utf-16"))
+    return path
+
+
+@dataclass
+class ApplyResult:
+    saved: Optional[Path] = None
+    shapes: dict[int, str] = field(default_factory=dict)            # ref → ok / copy / paste
+    shape_errors: dict[int, str] = field(default_factory=dict)
+
+
+def parse_apply_result(path: Path) -> ApplyResult:
+    res = ApplyResult()
+    for line in _lines(path):
+        p = line.split("\t")
+        if p[0] == "shape":
+            res.shapes[int(p[1])] = p[2]
+            if p[2] != "ok":
+                res.shape_errors[int(p[1])] = f"{p[3]}: {unesc(p[4])}"
+        elif p[0] == "done":
+            res.saved = Path(unesc(p[1]))
+    return res
+
+
+# ------------------------------------------------------------------ Excel を使う2つ
+def read_book(path: Path, *, timeout_sec: float = config.BRIDGE_TIMEOUT_SEC) -> Book:
+    if not path.is_file():
+        raise BridgeError(f"アクセス許可がないか、ファイルが存在しないため参照できません。\n{path}")
+    config.WORK_DIR.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=config.WORK_DIR, prefix="read_") as tmp:
+        out = Path(tmp) / "book.tsv"
+        _run(["read", str(path), str(out)], "旧書式ブックの読み取り", timeout_sec)
+        return book_from_dict(parse_read_output(out, path.name))
+
+
+def apply_plan(plan: Plan, template: Path, old_book: Optional[Path], out_path: Path, *,
+               timeout_sec: float = config.BRIDGE_TIMEOUT_SEC) -> ApplyResult:
+    config.WORK_DIR.mkdir(parents=True, exist_ok=True)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=config.WORK_DIR, prefix="apply_") as tmp:
+        plan_file = write_plan(plan, Path(tmp) / "plan.tsv")
+        result_file = Path(tmp) / "result.tsv"
+        _run(["apply", str(plan_file), str(template), str(old_book) if old_book else "-", str(out_path),
+              str(result_file)], "新書式への書き込み", timeout_sec)
+        res = parse_apply_result(result_file)
+    if res.saved is None:
+        raise BridgeError("新書式への書き込みが最後まで終わりませんでした。")
+    return res
+
+
+# ------------------------------------------------------------------ 原紙(Excel を使わない)
+def _shared_strings_without_ruby(zf: zipfile.ZipFile, ns: str) -> list[str]:
+    """共有文字列。ふりがな(<rPh>)は本文ではないので除く。
+
+    vendor の xlsx_reader._shared_strings は <t> をすべてつなぐので、日本語の原紙では
+    「分類ＮＯブンルイ」のようにふりがなが混ざる(基盤側の部品は変えずに、ここで読み直す)。
+    """
+    import xml.etree.ElementTree as ET
+    if "xl/sharedStrings.xml" not in zf.namelist():
+        return []
+    root = ET.fromstring(zf.read("xl/sharedStrings.xml"))
+    out = []
+    for si in root.findall(ns + "si"):
+        parts = []
+        t = si.find(ns + "t")
+        if t is not None:
+            parts.append(t.text or "")
+        for r in si.findall(ns + "r"):
+            rt = r.find(ns + "t")
+            if rt is not None:
+                parts.append(rt.text or "")
+        out.append("".join(parts))
+    return out
+
+
+def read_template(path: Path, sheet_name: str = rules.SHEET_TPL) -> Sheet:
+    """原紙 .xlsx から指定シートのセル値を読む(ラベル検証・画面の確認用)。標準ライブラリだけ。"""
+    sys.path.insert(0, str(config.BASE_DIR / "vendor"))
+    import xlsx_reader  # noqa: E402  (vendor/)
+    import xml.etree.ElementTree as ET
+    if not path.is_file():
+        raise BridgeError(f"原紙が見つかりません。\n{path}")
+    try:
+        with zipfile.ZipFile(path) as zf:
+            strings = _shared_strings_without_ruby(zf, xlsx_reader._NS_MAIN)
+            dates = xlsx_reader._date_styles(zf)
+            parts = dict(xlsx_reader._sheet_parts(zf))
+            if sheet_name not in parts:
+                raise BridgeError(f"原紙にシート「{sheet_name}」がありません。あるシート: {', '.join(parts)}")
+            cells = []
+            with zf.open(parts[sheet_name]) as fp:
+                for _, elem in ET.iterparse(fp, events=("end",)):
+                    if elem.tag != xlsx_reader._NS_MAIN + "c":
+                        continue
+                    ref = elem.get("r") or ""
+                    v = xlsx_reader._cell_value(elem, strings, dates)
+                    if v is None:
+                        continue
+                    col = xlsx_reader._col_index(ref) + 1
+                    row = int("".join(ch for ch in ref if ch.isdigit()))
+                    cells.append([row, col, "s" if isinstance(v, str) else "n", str(v), False, "000000"])
+    except zipfile.BadZipFile:
+        raise BridgeError(f"原紙を .xlsx として読めません。\n{path}") from None
+    last = max([c[0] for c in cells] or [1])
+    return sheet_from_dict({"name": sheet_name, "visible": True, "used": [1, 1, last, 17], "cells": cells})

@@ -1,0 +1,342 @@
+{% extends "base.html" %}
+{% block title %}設定 — {{ display_name }}{% endblock %}
+
+{% macro checks(section) %}
+<section class="card">
+  <header>
+    <i class="ib ib--sm ib--{{ section.badge_tone }}" aria-hidden="true">{{ section.mark }}</i>
+    <h3>{{ section.title }}</h3>
+    <span class="lv lv--{{ section.level }}">{{ section.label() }}</span>
+  </header>
+  <div class="pad">
+    <dl class="checks">
+      {% for c in section.checks %}
+      <div class="check check--{{ c.level }}">
+        <dt>{{ c.label }}</dt>
+        <dd>
+          <span class="v">{{ c.value }}</span>
+          {% if c.detail %}<span class="why">{{ c.detail }}</span>{% endif %}
+        </dd>
+      </div>
+      {% endfor %}
+    </dl>
+    {% if section.action[0] %}
+    <div class="btn-row">
+      <button class="btn btn--find" type="button" data-goto="{{ section.action[1] }}">
+        <span class="gl">▸</span>{{ section.action[0] }}
+      </button>
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endmacro %}
+
+{% macro pathrow(id, label, value, real, browse=True) %}
+<label for="{{ id }}">{{ label }}</label>
+<span class="pathrow">
+  <input class="input" id="{{ id }}" value="{{ value }}" spellcheck="false" autocomplete="off">
+  {% if browse %}
+  <button class="btn btn--find" type="button" data-browse="{{ id }}"><span class="gl">▸</span>参照…</button>
+  {% endif %}
+</span>
+<small class="why real" id="{{ id }}Real" {% if not real %}hidden{% endif %}>→ {{ real }}</small>
+{% endmacro %}
+
+{% block content %}
+<div class="pane pane--tabbed">
+  <div class="pane__head">
+    <div>
+      <span class="eyebrow">Step 2</span>
+      <h2>設定</h2>
+    </div>
+    <div class="nextstep">
+      <button class="btn btn--find" type="button" id="refresh">
+        <span class="gl">⟳</span>状態を再確認
+      </button>
+      <p class="why">この端末の設定はすべてこの画面にあります。VBA では原紙はマクロブックの中、説明書の場所と行間隔の既定はコードの中でした。</p>
+    </div>
+  </div>
+
+  <span class="dimline" aria-hidden="true"></span>
+
+  <div class="tabs" data-tabs="settings" id="settingsTabs">
+    <div class="tabs__bar" role="tablist" aria-label="設定の面">
+      {% for key, label in tabs %}
+      {% set badge = tab_badges.get(key) %}
+      <button class="tab" type="button" role="tab" data-key="{{ key }}"
+              {% if key == default_tab %}data-default="1"{% endif %}
+              {% if badge %}data-level="{{ badge.level }}"{% endif %}
+              id="tab-{{ key }}" aria-controls="panel-{{ key }}" aria-selected="false">
+        <span class="tab__label">{{ label }}</span>
+        <span class="tab__badge" {% if badge %}data-level="{{ badge.level }}"{% else %}hidden{% endif %}>{{ badge.text if badge else "" }}</span>
+      </button>
+      {% endfor %}
+    </div>
+
+    <div class="tabs__panels">
+      <section class="tabpanel tabpanel--scroll" id="panel-status" role="tabpanel" aria-labelledby="tab-status" hidden>
+        <div class="statusgrid" id="statusGrid"></div>
+      </section>
+
+      <section class="tabpanel tabpanel--scroll" id="panel-files" role="tabpanel" aria-labelledby="tab-files" hidden>
+        <div class="pathcards">
+        <section class="card">
+          <header>
+            <i class="ib ib--sm" aria-hidden="true">紙</i>
+            <h3>原紙と出力先</h3>
+            <span class="eyebrow">VBA: マクロブックの原紙「作業標準」・転記結果シート</span>
+          </header>
+          <div class="pad">
+            <div class="paths">
+              {{ pathrow("template", "原紙(.xlsx)", view.template, view.template_real) }}
+              <small class="why" style="grid-column:2">空なら同梱の原紙: {{ view.template_default }}。シート「作業標準」の主要ラベル7か所を確かめてから保存します。</small>
+              {{ pathrow("outputDir", "出力フォルダ", view.output_dir, view.output_dir_real) }}
+              <small class="why" style="grid-column:2">空ならこの PC の中: {{ view.output_dir_default }}。転記結果_旧ブック名_日時.xlsx で保存します。</small>
+              {{ pathrow("sourceDir", "旧書式を探し始めるフォルダ", view.source_dir, "") }}
+            </div>
+            <div class="btn-row" style="margin-top:8px">
+              <button class="btn btn--commit" type="button" id="saveFiles">保存</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <header>
+            <i class="ib ib--sm" aria-hidden="true">既</i>
+            <h3>既定と説明書</h3>
+            <span class="eyebrow">VBA: frmMode の行間隔の初期値・PATH_説明書</span>
+          </header>
+          <div class="pad">
+            <div class="field">
+              <label for="pitch">行間隔の既定</label>
+              <select class="input" id="pitch" style="width:10em">
+                {% for label in view.pitch_choices %}
+                <option value="{{ loop.index }}" {% if loop.index == view.pitch %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+              <span class="why" style="margin:0">書式変換の画面を開いたときの選択(VBA の既定は「1行空け」)</span>
+            </div>
+            <div class="paths" style="margin-top:8px">
+              {{ pathrow("manual", "説明書(HTML)", view.manual, "") }}
+              <small class="why" style="grid-column:2">空なら VBA と同じ場所: {{ view.manual_default }}</small>
+            </div>
+            <div class="btn-row" style="margin-top:8px">
+              <button class="btn btn--commit" type="button" id="saveDefaults">保存</button>
+            </div>
+          </div>
+        </section>
+        </div>
+      </section>
+
+      <section class="tabpanel tabpanel--scroll" id="panel-log" role="tabpanel" aria-labelledby="tab-log" hidden>
+        <div class="pathcards">
+        <section class="card">
+          <header>
+            <i class="ib ib--sm" aria-hidden="true">番</i>
+            <h3>記録番号で引く</h3>
+            <span class="eyebrow">エラーが出たら</span>
+          </header>
+          <div class="pad">
+            <p class="why">画面のエラーには<b>記録番号</b>(8 桁の英数字)が出ます。ここに入れると、その操作の前後
+              ── どの画面で・誰が・何を押し・何が返り・その前に何があったか ── が一続きで出ます。
+              なぜなぜ分析の下書きもそこからコピーできます。</p>
+            <div class="ridrow">
+              <input class="input" id="logRid" placeholder="例: 3f9a0c12" maxlength="16" spellcheck="false" autocomplete="off">
+              <button class="btn btn--commit" type="button" id="logChainGo">前後を見る</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <header>
+            <i class="ib ib--sm" aria-hidden="true">記</i>
+            <h3>最近の記録</h3>
+            <span class="lv lv--info" id="logToday"></span>
+          </header>
+          <div class="pad">
+            <div class="logbar">
+              <div class="seg" role="radiogroup" aria-label="出すもの">
+                <label class="checkline"><input type="radio" name="logOnly" value="problems" checked> 問題だけ(断り・エラー)</label>
+                <label class="checkline"><input type="radio" name="logOnly" value="all"> すべて</label>
+              </div>
+              <select class="input" id="logDays" aria-label="期間">
+                <option value="1">今日</option>
+                <option value="7" selected>7 日</option>
+                <option value="30">30 日</option>
+                <option value="90">90 日</option>
+              </select>
+              <input class="input" id="logQ" type="search" placeholder="言葉で絞る(ID・画面・理由・値…)" spellcheck="false">
+              <button class="btn btn--find" type="button" id="logReload"><span class="gl">⟳</span>見直す</button>
+            </div>
+            <p class="why" id="logSummary"></p>
+            <div class="tablewrap tablewrap--log" id="logWrap">
+              <table class="table logtable">
+                <thead><tr><th>時刻</th><th>出来事</th><th>画面</th><th>利用者</th><th>PC</th><th>内容</th><th>記録番号</th></tr></thead>
+                <tbody id="logRows"></tbody>
+              </table>
+            </div>
+            <p class="status" id="logEmpty" hidden></p>
+          </div>
+        </section>
+
+        <section class="card">
+          <header>
+            <i class="ib ib--sm" aria-hidden="true">置</i>
+            <h3>記録の置き場所</h3>
+            <span class="lv lv--{{ view.log.dir_state.level }}" id="logDirState">{{ view.log.dir_state.text }}</span>
+          </header>
+          <div class="pad">
+            <p class="why">操作・断り・エラーを 1 行ずつ残します(パスワードは「***」にします)。
+              <b>共有フォルダにすると、どの PC で起きたことも 1 か所で引けます</b>。ファイル名に PC 名が入るので、同じファイルを取り合いません。
+              空ならこの PC の中({{ view.log.dir_default }})。</p>
+            <div class="paths">
+              {{ pathrow("logDir", "置き場所", view.log.dir, view.log.dir_real) }}
+            </div>
+            <p class="status status--warn" id="logDirProblem" {% if not view.log.problem %}hidden{% endif %}>{{ view.log.problem }}</p>
+            <div class="field" style="margin-top:8px">
+              <label for="logKeepDays">残す日数</label>
+              <input class="input" id="logKeepDays" type="number" min="0" max="3650" step="1" style="width:6em" value="{{ view.log.keep_days }}">
+              <span class="why" style="margin:0">0 = 消さない。起動したときに、<b>この PC の</b>古い記録だけ消します</span>
+            </div>
+            <p class="why" id="logFile">この PC のファイル: {{ view.log.file }}(ほかに format_converter_{{ view.log.pc }}_日付.log = 開発者向けの詳しいログ)</p>
+            <div class="btn-row" style="margin-top:8px">
+              <button class="btn btn--commit" type="button" id="saveLog">記録の設定を保存</button>
+              <button class="btn btn--find" type="button" id="openLog" {% if not view.log.can_open %}hidden{% endif %}>フォルダを開く</button>
+            </div>
+          </div>
+        </section>
+        </div>
+      </section>
+
+      <section class="tabpanel tabpanel--scroll" id="panel-terminal" role="tabpanel" aria-labelledby="tab-terminal" hidden>
+        <section class="card">
+          <header>
+            <i class="ib ib--sm" aria-hidden="true">端</i>
+            <h3>この端末</h3>
+          </header>
+          <div class="pad">
+            <dl class="checks" id="terminalList">
+              <div class="check check--info"><dt>PC 名</dt><dd><span class="v">{{ view.terminal.pc_name }}</span></dd></div>
+              <div class="check check--info"><dt>ログイン ID(OS)</dt><dd><span class="v">{{ view.terminal.user }}</span></dd></div>
+              <div class="check check--info"><dt>版</dt><dd><span class="v">{{ view.terminal.version }}</span><span class="why">{{ view.terminal.app_root }}</span></dd></div>
+              <div class="check check--info"><dt>ローカル領域</dt><dd><span class="v">{{ view.terminal.local_root }}</span><span class="why">記録: {{ view.terminal.log_dir }}(設定「記録」で変えられます) / 設定: {{ view.terminal.config_path }}</span></dd></div>
+            </dl>
+          </div>
+        </section>
+      </section>
+    </div>
+  </div>
+</div>
+
+{# 記録番号の前後(なぜなぜ分析)。上が古い #}
+<dialog id="logChain" class="browser chain" aria-labelledby="logChainTitle">
+  <div class="browser__head">
+    <b id="logChainTitle">記録番号の前後</b>
+    <button class="btn" type="button" id="logCopyDraft">なぜなぜの下書きをコピー</button>
+    <button class="btn" type="button" id="logCopyChain">この並びをコピー</button>
+    <button class="btn" type="button" data-close>閉じる</button>
+  </div>
+  <p class="why" style="margin-top:0">同じ画面・同じ PC の前後 15 分。<b>色の付いた行</b>がその記録番号。行を開くと、送った値・断りの理由・例外の場所が見えます。</p>
+  <p class="status status--warn" id="logChainNote" hidden></p>
+  <ol class="timeline" id="logChainList"></ol>
+  <details class="draft">
+    <summary>なぜなぜの下書きを見る(コピーできないとき)</summary>
+    <textarea class="input" id="logDraft" rows="14" readonly spellcheck="false"></textarea>
+  </details>
+</dialog>
+
+<dialog id="browser" class="browser">
+  <form method="dialog" class="browser__head">
+    <b id="browseFor"></b>
+    <input class="input" id="browsePath" spellcheck="false"
+           autocomplete="off" aria-label="いま見ているフォルダ">
+    <button class="btn" type="button" id="browseGo">開く</button>
+    <button class="btn" type="button" id="browseUp">上へ</button>
+    <button class="btn btn--danger" value="cancel">閉じる</button>
+  </form>
+  <p class="status status--ng" id="browseNote" hidden></p>
+  <div class="tablewrap tablewrap--browse">
+    <table class="table"><tbody id="browseRows"></tbody></table>
+  </div>
+  <div class="btn-row" style="margin-top:8px">
+    <button class="btn btn--commit" type="button" id="browsePick">このフォルダにする</button>
+  </div>
+</dialog>
+{% endblock %}
+{% block head %}
+<style>
+  .job__head { display:flex; align-items:baseline; gap:10px; }
+  .job__label { font-weight:700; }
+  .job__head .num { margin-left:auto; font-family:var(--mono); }
+  .bar { height:8px; background:var(--raised); border-radius:var(--pill); overflow:hidden; margin:6px 0; }
+  .bar__fill { height:100%; width:0; border-radius:var(--pill); background:var(--accent); transition:width .3s; }
+  .pathcards { display:flex; flex-direction:column; gap:12px; }
+  /* 接続先フォルダのファイル。開けるものは強調、変換すれば開けるものは注意 */
+  .dbfiles { list-style:none; margin:4px 0 0; padding:0; display:flex; flex-direction:column; gap:6px; }
+  .dbfile { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:4px 12px; align-items:center;
+            padding:8px 12px; border:1px solid var(--rule); border-radius:var(--radius-xs); background:var(--surface); }
+  .dbfile--open { border-color:var(--state-ok); background:var(--ok-bg); }
+  .dbfile--convert { border-color:var(--state-warn); background:var(--warn-bg); }
+  .dbfile--other { opacity:.7; }
+  .dbfile b { overflow-wrap:anywhere; color:var(--ink); }
+  .dbfile small { grid-column:2; color:var(--muted); font-size:var(--fs-xs); }
+  .dbfile .btn { grid-row:1 / span 2; grid-column:3; }
+  .dbfile .lv { grid-row:1 / span 2; }
+  .dbfile.is-current { box-shadow:inset 0 0 0 2px var(--accent); }
+  .adv > summary { cursor:pointer; padding:10px 14px; font-weight:600; color:var(--muted); }
+  .adv[open] > summary { color:var(--ink); }
+  .optgrid { display:grid; grid-template-columns:8em 1fr; gap:8px 10px; align-items:center; margin-top:10px; font-size:var(--fs-sm); }
+  .optgrid > span, .optgrid > label { color:var(--muted); }
+  .opts { display:flex; flex-wrap:wrap; gap:4px 16px; }
+  /* 表を持ってくる: 落とす場所。重ねている間は色を変える */
+  .dropzone { border:2px dashed var(--rule); border-radius:var(--radius-xs);
+              padding:18px; margin:8px 0; display:flex; flex-direction:column;
+              align-items:center; gap:4px; text-align:center; }
+  .dropzone.is-over, #bringOpenDrop.is-over { border-color:var(--accent); background:var(--accent-soft); }
+  /* 記録 */
+  .ridrow { display:flex; gap:8px; flex-wrap:wrap; }
+  .ridrow .input { width:12em; font-family:var(--mono); }
+  .logbar { display:flex; gap:8px 12px; flex-wrap:wrap; align-items:center; }
+  .logbar .seg { display:flex; gap:4px 14px; flex-wrap:wrap; }
+  .logbar #logQ { flex:1; min-width:14em; }
+  .tablewrap--log { max-height:56vh; margin-top:6px; }
+  .logtable td, .logtable th { text-align:left !important; vertical-align:top; }
+  .logtable td { color:var(--ink); }
+  .logtable td.t { font-family:var(--mono); white-space:nowrap; color:var(--muted); }
+  .logtable td.msg { min-width:16em; overflow-wrap:anywhere; }
+  .logtable tr.is-error td { background:var(--warn-bg); }
+  .logtable tr.is-error td.ev { color:var(--state-error); font-weight:700; }
+  .logtable tr.is-warn td.ev { color:var(--state-warn); font-weight:700; }
+  .ridlink { font-family:var(--mono); min-height:28px; padding:2px 8px; font-size:var(--fs-sm); }
+  /* 見出し(コピー・閉じる)は動かさず、並びだけを送る */
+  .chain { width:min(980px, 94vw); }
+  .chain[open] { display:flex; flex-direction:column; overflow:hidden; }
+  .chain .timeline { flex:1 1 auto; min-height:0; overflow:auto; }
+  .timeline { list-style:none; margin:8px 0; padding:0 2px; display:flex; flex-direction:column; gap:4px; }
+  .timeline > li { border:1px solid var(--rule); border-radius:var(--radius-xs); background:var(--surface); }
+  .timeline > li.is-center { box-shadow:inset 0 0 0 2px var(--accent); background:var(--accent-soft); }
+  .timeline > li.is-error { border-color:var(--state-error); }
+  .timeline > li.is-warn { border-color:var(--state-warn); }
+  .timeline summary { cursor:pointer; padding:6px 10px; display:grid;
+                      grid-template-columns:9.5em 12em 10em minmax(0,1fr); gap:4px 10px; align-items:baseline; }
+  .timeline summary .t { font-family:var(--mono); color:var(--muted); white-space:nowrap; }
+  .timeline summary .ev { font-weight:700; }
+  .timeline summary .sc { color:var(--muted); }
+  .timeline summary .m { overflow-wrap:anywhere; }
+  .timeline pre { margin:0; padding:8px 10px; border-top:1px solid var(--rule); background:var(--sunken); color:var(--ink);
+                  font-size:var(--fs-xs); white-space:pre-wrap; overflow-wrap:anywhere; max-height:40vh; overflow:auto; }
+  .draft > summary { cursor:pointer; color:var(--muted); padding:6px 0; }
+  .draft textarea { width:100%; font-family:var(--mono); font-size:var(--fs-xs); }
+  @media (max-width: 640px) {
+    .timeline summary { grid-template-columns:1fr; }
+  }
+</style>
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script type="module">
+  import { start } from "{{ url_for('static', filename='js/views/settings.js') }}";
+  start({{ state | tojson }});
+</script>
+{% endblock %}

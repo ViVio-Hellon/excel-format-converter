@@ -139,7 +139,7 @@ class ReplaySheet:
                 self.print_area = op["range"]
             elif kind == "page_number":
                 self._write(op["cell"], op["value"], None)
-            elif kind == "shape":
+            elif kind in ("shape", "log"):
                 pass
             else:
                 raise ValueError(kind)

@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% block title %}書式変換 — {{ display_name }}{% endblock %}
+
+{% block content %}
+<div class="pane">
+  <div class="pane__head">
+    <div>
+      <span class="eyebrow">Step 1</span>
+      <h2>書式変換</h2>
+    </div>
+    <div class="nextstep">
+      <button class="btn btn--find" type="button" id="manual"><span class="gl">?</span>説明書</button>
+      <p class="why">{{ state.form_note }}</p>
+    </div>
+  </div>
+
+  <span class="dimline" aria-hidden="true"></span>
+
+  <div class="convgrid">
+    <section class="card">
+      <header>
+        <i class="ib ib--sm" aria-hidden="true">旧</i>
+        <h3>旧書式ブック</h3>
+        <span class="eyebrow">.xls / .xlsx / .xlsm</span>
+      </header>
+      <div class="pad">
+        <label for="source">ブックの場所</label>
+        <span class="pathrow">
+          <input class="input" id="source" spellcheck="false" autocomplete="off" placeholder="参照…で選ぶか、パスを入れる">
+          <button class="btn btn--find" type="button" id="browseSource"><span class="gl">▸</span>参照…</button>
+        </span>
+        <p class="why">共有フォルダにあるブックを選びます。辿れない場所にあるときは、下からファイルを送ってください。</p>
+        <label class="drop" id="drop" for="sourceFile">
+          <input type="file" id="sourceFile" accept=".xls,.xlsx,.xlsm" hidden>
+          <span>ここにブックを落とすか、押して選ぶ</span>
+          <b id="dropName"></b>
+        </label>
+      </div>
+    </section>
+
+    <section class="card">
+      <header>
+        <i class="ib ib--sm" aria-hidden="true">選</i>
+        <h3>転記データ選択</h3>
+      </header>
+      <div class="pad">
+        <label class="checkline"><input type="checkbox" id="doText" {% if state.defaults.do_text %}checked{% endif %}> 文字列</label>
+        <label class="checkline"><input type="checkbox" id="doPhoto" {% if state.defaults.do_photo %}checked{% endif %}> 写真(旧書式の位置サイズのまま複製)</label>
+        <label class="checkline"><input type="checkbox" id="doShape" {% if state.defaults.do_shape %}checked{% endif %}> 図(オートシェイプ等)</label>
+        <div class="field" style="margin-top:8px">
+          <label for="pitch">行間</label>
+          <select class="input" id="pitch" style="width:10em">
+            {% for c in state.pitch_choices %}
+            <option value="{{ c.value }}" {% if c.value == state.defaults.pitch %}selected{% endif %}>{{ c.label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="btn-row" style="margin-top:12px">
+          <button class="btn btn--commit" type="button" id="run"><span class="gl">▶</span>転記実行</button>
+        </div>
+        <p class="why">原紙: {{ state.template }}<br>出力先: <span id="outDirText">{{ state.output_dir }}</span></p>
+      </div>
+    </section>
+  </div>
+
+  <section class="card" id="jobCard" hidden>
+    <header>
+      <i class="ib ib--sm" aria-hidden="true">進</i>
+      <h3 id="jobLabel"></h3>
+      <span class="job__state st" id="jobState"></span>
+      <span class="num" id="jobPct"></span>
+    </header>
+    <div class="pad">
+      <div class="bar"><div class="bar__fill" id="jobBar"></div></div>
+      <p class="why" id="jobMessage"></p>
+      <p class="status" id="jobResult" hidden></p>
+    </div>
+  </section>
+
+  <section class="card" id="resultCard" hidden>
+    <header>
+      <i class="ib ib--sm ib--ok" aria-hidden="true">果</i>
+      <h3>転記が完了しました</h3>
+      <span class="eyebrow" id="resultSource"></span>
+    </header>
+    <div class="pad">
+      <dl class="checks" id="resultSummary"></dl>
+      <div class="btn-row" style="margin-top:8px">
+        <button class="btn btn--commit" type="button" id="openResult"><span class="gl">▸</span>Excel で開く</button>
+        <button class="btn btn--find" type="button" id="openFolder">出力フォルダを開く</button>
+      </div>
+      <details class="draft" style="margin-top:8px">
+        <summary>転記ログ(<span id="logCount">0</span> 行)── 出力ブックの「転記ログ」シートと同じ</summary>
+        <div class="tablewrap tablewrap--log">
+          <table class="table logtable">
+            <thead><tr><th>旧書式ページ</th><th>項目名</th><th>結果</th><th>旧書式の検出位置</th><th>新書式の配置行</th></tr></thead>
+            <tbody id="logRows"></tbody>
+          </table>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <section class="card">
+    <header>
+      <i class="ib ib--sm" aria-hidden="true">出</i>
+      <h3>転記済みファイル</h3>
+      <span class="eyebrow">出力フォルダの 転記結果_*.xlsx</span>
+    </header>
+    <div class="pad">
+      <div class="tablewrap">
+        <table class="table outtable">
+          <thead><tr><th></th><th>ファイル</th><th>作った日時</th><th></th></tr></thead>
+          <tbody id="outRows"></tbody>
+        </table>
+      </div>
+      <p class="status" id="outEmpty" hidden>まだありません。</p>
+      <div class="btn-row" style="margin-top:8px">
+        <button class="btn btn--danger" type="button" id="deleteOutputs">選んだファイルを削除</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<dialog id="browser" class="browser">
+  <form method="dialog" class="browser__head">
+    <b>旧書式ブックを選ぶ</b>
+    <input class="input" id="browsePath" spellcheck="false" autocomplete="off" aria-label="いま見ているフォルダ">
+    <button class="btn" type="button" id="browseGo">開く</button>
+    <button class="btn" type="button" id="browseUp">上へ</button>
+    <button class="btn btn--danger" value="cancel">閉じる</button>
+  </form>
+  <p class="status status--ng" id="browseNote" hidden></p>
+  <div class="tablewrap tablewrap--browse">
+    <table class="table"><tbody id="browseRows"></tbody></table>
+  </div>
+</dialog>
+{% endblock %}
+
+{% block head %}
+<style>
+  .convgrid { display:grid; grid-template-columns:repeat(auto-fit, minmax(22em, 1fr)); gap:12px; margin-bottom:12px; }
+  .convgrid .checkline { display:block; margin:4px 0; }
+  .drop { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; margin-top:8px;
+          min-height:72px; border:2px dashed var(--rule); border-radius:var(--radius-xs); color:var(--muted); cursor:pointer; }
+  .drop.is-over { border-color:var(--accent); background:var(--accent-soft); }
+  .drop b { color:var(--ink); }
+  .tablewrap--log { max-height:48vh; margin-top:6px; }
+  .logtable td, .logtable th, .outtable td, .outtable th { text-align:left !important; vertical-align:top; }
+  .outtable td.t { font-family:var(--mono); white-space:nowrap; color:var(--muted); }
+  #jobCard, #resultCard { margin-bottom:12px; }
+  .draft > summary { cursor:pointer; color:var(--muted); padding:6px 0; }
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script type="module">
+  import { start } from "{{ url_for('static', filename='js/views/convert.js') }}";
+  start({{ state | tojson }});
+</script>
+{% endblock %}

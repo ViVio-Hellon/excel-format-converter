@@ -131,6 +131,13 @@ class _Placer:
         self.end = rules.DATA_END_ROW_P1
         self.shape_ref = 0
 
+    def _log(self, page: int, name: str, result: str, position: str = "", placed_row: int = 0,
+             shape_ref: Optional[int] = None) -> None:
+        """WriteLog。ログの出来事を控え、同じ順番で Excel 側でも書けるよう操作の列にも入れる。"""
+        self.plan.log.write(page, name, result, position, placed_row, shape_ref)
+        self.plan.ops.append({"op": "log", "page": page, "name": name, "result": result,
+                              "position": position, "placed_row": placed_row, "shape_ref": shape_ref})
+
     # ---------------- 出力シート
     def start(self) -> None:
         self.plan.ops.append({"op": "start", "delete_from_row": rules.TPL_P1_ROWS + 1,
@@ -148,7 +155,7 @@ class _Placer:
         else:
             self.plan.debug.append(f"[ページ追加] {self.page}枚目 : 貼付先={top} / 新カーソル={self.cur}"
                                    f" / 新データ終端={self.end}")
-            self.plan.log.write(0, "(システム)", f"{self.page}枚目を自動追加", "", self.cur)
+            self._log(0, "(システム)", f"{self.page}枚目を自動追加", "", self.cur)
 
     def ensure_space(self, rows_needed: int = 1) -> None:
         if self.cur + rows_needed - 1 <= self.end:
@@ -175,14 +182,14 @@ class _Placer:
         hit = find_keyword(sh, rules.SEARCH_RANGE, keys)
         if hit is None:
             self.plan.debug.append(f"[ヘッダー] {name} : 旧書式で未検出のためスキップ")
-            self.plan.log.write(old_p, name, "未検出のためスキップ", "", 0)
+            self._log(old_p, name, "未検出のためスキップ", "", 0)
             self.plan.header.append({"item": name, "dest": dest, "result": "未検出のためスキップ"})
             return
         value, where = adjacent_value(sh, hit, keys)
         pos = f"{sh.name}!{a1(*hit)}"
         if value == "":
             self.plan.debug.append(f"[ヘッダー] {name} : キーワードは有るがデータ空欄")
-            self.plan.log.write(old_p, name, "キーワードは有るがデータ空欄", pos, 0)
+            self._log(old_p, name, "キーワードは有るがデータ空欄", pos, 0)
             self.plan.header.append({"item": name, "dest": dest, "found": pos, "result": "キーワードは有るがデータ空欄"})
             return
         raw = value
@@ -195,7 +202,7 @@ class _Placer:
         self.write(dest, value, source_font(sh, *hit))
         dest_row = int("".join(ch for ch in dest if ch.isdigit()))
         self.plan.debug.append(f"[ヘッダー転記OK] {name} : 値=[{value}] -> {dest}")
-        self.plan.log.write(old_p, name, "転記成功", pos, dest_row)
+        self._log(old_p, name, "転記成功", pos, dest_row)
         self.plan.header.append({"item": name, "dest": dest, "found": pos, "how": where, "raw": raw,
                                  "value": value, "result": "転記成功"})
 
@@ -205,7 +212,7 @@ class _Placer:
         nos = no_rows(sh, last)
         self.plan.debug.append(f"[NO列検出] シート[{sh.name}] 明細件数={len(nos)}")
         if not nos:
-            self.plan.log.write(old_p, "(明細)", "NO列が検出できず明細スキャンをスキップ", sh.name, 0)
+            self._log(old_p, "(明細)", "NO列が検出できず明細スキャンをスキップ", sh.name, 0)
             return
         ab = None
         for x in ranges:
@@ -245,9 +252,9 @@ class _Placer:
                 self.write(f"{col}{detail_row}", text, source_font(sh, min(row_from, row_to), min(x.col_from, x.col_to)))
                 wrote = True
                 values[x.name] = text
-                self.plan.log.write(old_p, x.name, "転記成功", pos, detail_row)
+                self._log(old_p, x.name, "転記成功", pos, detail_row)
             elif x.name != "作業手順" and rules.RESERVE_SLOT_ON_MISS:
-                self.plan.log.write(old_p, x.name, "データ空欄のためスキップ", pos, 0)
+                self._log(old_p, x.name, "データ空欄のためスキップ", pos, 0)
         no_cell = sh.cell(row_from, 1)
         self.plan.details.append({"page": old_p, "sheet": sh.name, "rows": [row_from, row_to],
                                   "no": no_cell.text, "dest_row": detail_row if wrote else None, "values": values})
@@ -278,7 +285,7 @@ class _Placer:
             self.write(f"{rules.AB_NEW_COL_B_FROM}{target_row}", val_b, source_font(sh, row_from, ab.col_b))
             values["作業手順(B)"] = val_b
         self.plan.debug.append(f"    [AB分担転記] {target_row}行 [{ab.name_a}] / [{ab.name_b}]")
-        self.plan.log.write(old_p, "作業手順(AB分担)", "転記成功", f"{sh.name}!{row_from}行", target_row)
+        self._log(old_p, "作業手順(AB分担)", "転記成功", f"{sh.name}!{row_from}行", target_row)
 
     # ---------------- 写真・図
     def copy_shapes(self, sh: Sheet, old_p: int) -> None:
@@ -296,8 +303,10 @@ class _Placer:
             self.plan.ops.append({"op": "shape", "ref": ref, "sheet": sh.name, "index": shp.index, "name": shp.name,
                                   "photo": photo, "page_row": page_start_row(old_p), "top": shp.top,
                                   "left": shp.left, "type_name": tname, "log_page": old_p})
-            self.plan.log.write(old_p, "写真" if photo else "図", f"位置サイズ保持で複製({tname})",
-                                f"{sh.name}!{shp.name}", 0, shape_ref=ref)
+            self._log(old_p, "写真" if photo else "図", f"位置サイズ保持で複製({tname})",
+                      f"{sh.name}!{shp.name}", 0, shape_ref=ref)
+            self.plan.ops[-1]["result_copy_fail"] = f"コピー失敗のためスキップ({tname})"
+            self.plan.ops[-1]["result_paste_fail"] = f"貼付失敗のためスキップ({tname})"
 
     # ---------------- 仕上げ(承認済みの直し)
     def finish(self) -> None:
