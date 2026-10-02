@@ -84,6 +84,50 @@ class ConvertApiTest(unittest.TestCase):
         self.assertIn("削除対象の転記済みファイルはありません", r.get_json()["error"]["message"])
 
 
+class UploadTest(unittest.TestCase):
+    """旧書式ブックを画面から送る経路(ファイルを落とす・押して選ぶ)。"""
+
+    def setUp(self):
+        self.c = make_client()
+
+    def wait_job(self):
+        import time
+        from format_converter import jobs
+        for _ in range(100):
+            if jobs.get_registry().running() is None:
+                return
+            time.sleep(0.05)
+
+    def test_upload_starts_conversion(self):
+        import io
+        src = Path(__file__).resolve().parent.parent / "analysis" / "fixtures" / "old" / "7-1-2.xls"
+        before = user_settings.get(config.KEY_SOURCE_DIR, "")
+        data = {"file": (io.BytesIO(src.read_bytes()), "7-1-2_押し加工品段替え作業.xls"),
+                "do_text": "1", "do_photo": "0", "do_shape": "0", "pitch": "2"}
+        r = self.c.post("/api/convert/upload", data=data, headers=auth(), content_type="multipart/form-data")
+        self.addCleanup(self.wait_job)
+        self.assertEqual(r.status_code, 200, r.get_json())
+        body = r.get_json()
+        self.assertIn("7-1-2_押し加工品段替え作業.xls", body["message"])
+        self.assertEqual(body["job"]["kind"], "convert")
+        saved = list((config.WORK_DIR / "uploads").glob("*/7-1-2_押し加工品段替え作業.xls"))
+        self.assertTrue(saved)
+        self.assertEqual(saved[0].read_bytes(), src.read_bytes())
+        # 作業フォルダを「探し始めるフォルダ」として覚えない
+        self.assertEqual(user_settings.get(config.KEY_SOURCE_DIR, ""), before)
+
+    def test_upload_without_file(self):
+        r = self.c.post("/api/convert/upload", data={"do_text": "1"}, headers=auth(), content_type="multipart/form-data")
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(r.get_json()["error"]["field"], "source")
+
+    def test_screen_sends_file_as_form(self):
+        """画面は FormData を postForm で送る(post は JSON にするので中身が消える)。"""
+        js = (Path(__file__).resolve().parent.parent / "app" / "static" / "js" / "views" / "convert.js").read_text(encoding="utf-8")
+        self.assertIn('api.postForm("/api/convert/upload", form)', js)
+        self.assertNotIn('api.post("/api/convert/upload"', js)
+
+
 class SettingsApiTest(unittest.TestCase):
     def setUp(self):
         self.c = make_client()

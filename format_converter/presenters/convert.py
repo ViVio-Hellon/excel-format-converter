@@ -89,8 +89,12 @@ def _options(body: dict[str, Any]) -> tuple[Optional[Options], Result]:
     return Options(do_text=do_text, do_photo=do_photo, do_shape=do_shape, pitch=pitch), Result(True)
 
 
-def start(source_text: str, body: dict[str, Any]) -> Result:
-    """旧書式ブック(サーバ側のパス)を指定して転記を始める。"""
+def start(source_text: str, body: dict[str, Any], *, remember_folder: bool = True) -> Result:
+    """旧書式ブック(サーバ側のパス)を指定して転記を始める。
+
+    remember_folder: 選んだブックのフォルダを「探し始めるフォルダ」として覚える。
+    画面から送られたブック(作業フォルダに置いたもの)では覚えない。
+    """
     from .. import service
     opts, res = _options(body)
     if opts is None:
@@ -113,8 +117,9 @@ def start(source_text: str, body: dict[str, Any]) -> Result:
     why = settings_presenter._writable(out_dir)
     if why:
         return Result(False, f"出力フォルダに書き込めません: {out_dir}({why})", REFUSE_BAD_INPUT, "output_dir")
-    from .. import user_settings
-    user_settings.save(config.KEY_SOURCE_DIR, str(src.parent))
+    if remember_folder:
+        from .. import user_settings
+        user_settings.save(config.KEY_SOURCE_DIR, str(src.parent))
 
     def work(progress):
         return service.convert(src, template, out_dir, opts, progress)
@@ -131,10 +136,28 @@ def start(source_text: str, body: dict[str, Any]) -> Result:
 _SAFE = re.compile(r'[\\/:*?"<>|]')
 
 
+UPLOAD_KEEP_SEC = 24 * 3600
+
+
+def _sweep_uploads(root: Path) -> None:
+    """1日より前に送られたブックを片付ける(作業フォルダにたまり続けないように)。"""
+    import shutil
+    import time
+    try:
+        for d in root.iterdir():
+            if d.is_dir() and time.time() - d.stat().st_mtime > UPLOAD_KEEP_SEC:
+                shutil.rmtree(d, ignore_errors=True)
+    except OSError:
+        pass
+
+
 def save_upload(filename: str, data: bytes) -> Path:
     """画面から送られた旧書式ブックを作業フォルダに置く(Excel が開けるように)。"""
     name = _SAFE.sub("_", Path(filename or "旧書式.xls").name)
-    folder = config.WORK_DIR / "uploads" / uuid.uuid4().hex[:8]
+    root = config.WORK_DIR / "uploads"
+    if root.is_dir():
+        _sweep_uploads(root)
+    folder = root / uuid.uuid4().hex[:8]
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / name
     path.write_bytes(data)

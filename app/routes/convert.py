@@ -48,7 +48,7 @@ def upload():
     body = {k: form.get(k) == "1" for k in ("do_text", "do_photo", "do_shape")}
     body["pitch"] = form.get("pitch", "")
     path = presenter.save_upload(file.filename, file.read())
-    return _reply(presenter.start(str(path), body))
+    return _reply(presenter.start(str(path), body, remember_folder=False))
 
 
 @bp.post("/api/convert/open")
