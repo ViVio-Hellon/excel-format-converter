@@ -1,0 +1,8 @@
+# VBA のソースは CP932 / CRLF のまま保存する(git に改行や文字コードを触らせない)
+*.bas -text
+*.frm -text
+*.frx binary
+# Excel ファイル
+*.xls binary
+*.xlsx binary
+*.xlsm binary

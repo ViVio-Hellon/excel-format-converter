@@ -1,0 +1,1262 @@
+<title>作業標準転記 解析と移植方針</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=BIZ+UDGothic&display=swap">
+<style>
+/* レイアウト: 左に目次レール、右に帳票風の本文。帳票(作業標準書)の罫線と朱印の色を借りる */
+:root{
+  --bg:#f7f6f2; --paper:#ffffff; --fg:#1f2328; --muted:#5c6470;
+  --line:#cfd3d9; --line-strong:#8a9099;
+  --accent:#b23a28;            /* 朱肉 */
+  --accent-soft:#f6e4df;
+  --ink:#1d4f8a;               /* 記入インク(青) */
+  --ink-soft:#e3ecf7;
+  --ok:#2e7d4f; --ok-soft:#e1f1e7;
+  --warn:#9a6700; --warn-soft:#fff3cd;
+  --code-bg:#f0efe9;
+  --font-body:"BIZ UDPGothic","Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;
+  --font-mono:"BIZ UDGothic","Consolas","Menlo",monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#15181c; --paper:#1d2127; --fg:#e6e8eb; --muted:#9aa3ad;
+    --line:#333a43; --line-strong:#5a636e;
+    --accent:#e2705c; --accent-soft:#3a241f;
+    --ink:#7fb0ea; --ink-soft:#1f2d40;
+    --ok:#6fcf97; --ok-soft:#1f3328;
+    --warn:#e8b84a; --warn-soft:#3a3118;
+    --code-bg:#262b32;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#15181c; --paper:#1d2127; --fg:#e6e8eb; --muted:#9aa3ad;
+  --line:#333a43; --line-strong:#5a636e;
+  --accent:#e2705c; --accent-soft:#3a241f;
+  --ink:#7fb0ea; --ink-soft:#1f2d40;
+  --ok:#6fcf97; --ok-soft:#1f3328;
+  --warn:#e8b84a; --warn-soft:#3a3118;
+  --code-bg:#262b32;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:15px;line-height:1.75;margin:0}
+.wrap{display:grid;grid-template-columns:240px minmax(0,1fr);gap:24px;max-width:1280px;margin:0 auto;padding-block:24px;padding-inline:16px}
+nav.toc{position:sticky;top:env(safe-area-inset-top,0px);align-self:start;max-height:calc(100vh - 24px);overflow:auto;background:var(--paper);border:1px solid var(--line);padding:14px 12px;font-size:13px}
+nav.toc .eyebrow{font-size:11px;letter-spacing:.12em;color:var(--muted);text-transform:uppercase;margin:0 0 6px 4px}
+nav.toc ol{list-style:none;margin:0;padding:0}
+nav.toc li{margin:0}
+nav.toc a{display:block;padding:5px 6px;color:var(--fg);text-decoration:none;border-left:3px solid transparent}
+nav.toc a:hover,nav.toc a:focus-visible{border-left-color:var(--accent);background:var(--accent-soft);outline:none}
+nav.toc .num{display:inline-block;min-width:1.8em;color:var(--muted);font-family:var(--font-mono)}
+main{min-width:0}
+header.title{background:var(--paper);border:1px solid var(--line);padding:22px 26px;margin-bottom:20px;position:relative}
+header.title h1{font-size:26px;margin:0 0 6px;text-wrap:balance;letter-spacing:.02em}
+header.title .sub{color:var(--muted);margin:0}
+header.title .meta{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:12px;font-size:13px;color:var(--muted)}
+.stamp{position:absolute;right:22px;top:18px;border:2px solid var(--accent);color:var(--accent);padding:3px 10px;font-size:12px;letter-spacing:.2em;transform:rotate(-6deg);font-weight:700}
+section{background:var(--paper);border:1px solid var(--line);padding:20px 26px;margin-bottom:20px}
+section h2{font-size:20px;margin:0 0 14px;padding-bottom:8px;border-bottom:2px solid var(--line-strong);display:flex;align-items:baseline;gap:10px;text-wrap:balance}
+section h2 .num{font-family:var(--font-mono);color:var(--accent);font-size:15px}
+section h3{font-size:16px;margin:22px 0 8px;color:var(--fg);border-left:4px solid var(--ink);padding-left:10px}
+section h4{font-size:14.5px;margin:16px 0 6px}
+p{margin:8px 0;max-width:72ch}
+ul,ol{margin:6px 0 10px;padding-left:1.4em}
+li{margin:3px 0}
+li > ul{margin:2px 0 4px}
+code{font-family:var(--font-mono);font-size:.92em;background:var(--code-bg);padding:1px 5px;border-radius:3px}
+pre{font-family:var(--font-mono);font-size:13px;line-height:1.55;background:var(--code-bg);padding:12px 14px;overflow-x:auto;margin:10px 0;border:1px solid var(--line)}
+pre.mermaid{background:var(--paper);border:1px dashed var(--line-strong)}
+.tbl{overflow-x:auto;margin:10px 0 14px}
+table{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-numeric:tabular-nums}
+th,td{border:1px solid var(--line);padding:6px 9px;vertical-align:top;text-align:left}
+th{background:var(--code-bg);font-weight:700;white-space:nowrap}
+td.c,th.c{text-align:center}
+td.mono,code.k{font-family:var(--font-mono)}
+.pill{display:inline-block;padding:0 8px;border-radius:999px;font-size:12px;font-weight:700;line-height:1.6;white-space:nowrap;border:1px solid transparent}
+.pill.pub{background:var(--ink-soft);color:var(--ink)}
+.pill.prv{background:var(--code-bg);color:var(--muted);border-color:var(--line)}
+.pill.ok{background:var(--ok-soft);color:var(--ok)}
+.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.pill.ng{background:var(--accent-soft);color:var(--accent)}
+.callout{border:1px solid var(--line);border-left:5px solid var(--ink);background:var(--ink-soft);padding:10px 14px;margin:12px 0}
+.callout.warn{border-left-color:var(--warn);background:var(--warn-soft)}
+.callout.ng{border-left-color:var(--accent);background:var(--accent-soft)}
+.callout.ok{border-left-color:var(--ok);background:var(--ok-soft)}
+.callout p{margin:4px 0}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.card{border:1px solid var(--line);padding:12px 14px;background:var(--bg)}
+.card h4{margin:0 0 6px}
+.kv{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;font-size:13.5px}
+.kv dt{color:var(--muted)}
+.kv dd{margin:0;min-width:0}
+.small{font-size:13px;color:var(--muted)}
+.step{display:grid;grid-template-columns:2.2em 1fr;gap:8px;margin:6px 0}
+.step .n{font-family:var(--font-mono);color:var(--accent);font-weight:700}
+.layout{font-family:var(--font-mono);font-size:12.5px;line-height:1.45}
+.layout td{padding:3px 6px;text-align:center}
+.layout .hd{background:var(--ink-soft)}
+.layout .dat{background:var(--ok-soft)}
+.layout .tpl{background:var(--warn-soft)}
+a{color:var(--ink)}
+td.warn{background:var(--warn-soft)}
+td.ng{background:var(--accent-soft)}
+tr.muted-row td{color:var(--muted)}
+table.pred td{min-width:9em}
+table.pred td.mono{min-width:0}
+.ab{margin:0 0 4px}
+.ab b{display:inline-block;min-width:1.3em;color:var(--ink);font-family:var(--font-mono)}
+footer{color:var(--muted);font-size:12.5px;text-align:center;padding:10px 0 30px}
+@media (max-width:860px){
+  .wrap{grid-template-columns:minmax(0,1fr)}
+  nav.toc{position:static;max-height:none}
+  header.title{padding:18px 16px}
+  section{padding:16px 14px}
+  .stamp{position:static;display:inline-block;transform:none;margin-bottom:8px}
+}
+@media (prefers-reduced-motion: reduce){ *{scroll-behavior:auto !important} }
+html{scroll-behavior:smooth}
+</style>
+
+<div class="wrap">
+<nav class="toc" aria-label="目次">
+  <p class="eyebrow">目次</p>
+  <ol>
+    <li><a href="#s0"><span class="num">0</span>このVBAは何か</a></li>
+    <li><a href="#s1"><span class="num">1</span>構造解析（モジュール）</a></li>
+    <li><a href="#s2"><span class="num">2</span>関数・Sub一覧</a></li>
+    <li><a href="#s3"><span class="num">3</span>入力・出力・外部依存</a></li>
+    <li><a href="#s4"><span class="num">4</span>処理フロー</a></li>
+    <li><a href="#s5"><span class="num">5</span>判定ロジック詳細</a></li>
+    <li><a href="#s6"><span class="num">6</span>設定値・ハードコード業務ルール</a></li>
+    <li><a href="#s7"><span class="num">7</span>印刷・帳票・レイアウト</a></li>
+    <li><a href="#s8"><span class="num">8</span>エラー処理</a></li>
+    <li><a href="#s9"><span class="num">9</span>残すべきVBAの癖</a></li>
+    <li><a href="#sreal"><span class="num">10</span>実データ照合（新旧4冊）</a></li>
+    <li><a href="#s10"><span class="num">11</span>不明点・不足資料</a></li>
+    <li><a href="#s11"><span class="num">12</span>既存基盤の調査と流用</a></li>
+    <li><a href="#s12"><span class="num">13</span>移植方針（案）</a></li>
+    <li><a href="#s13"><span class="num">14</span>機能対応表</a></li>
+    <li><a href="#s14"><span class="num">15</span>テストと結果比較の計画</a></li>
+    <li><a href="#s15"><span class="num">16</span>Web画面で困る場面のチェック</a></li>
+    <li><a href="#s16"><span class="num">17</span>確認してほしいこと</a></li>
+  </ol>
+</nav>
+
+<main>
+<header class="title">
+  <span class="stamp">確認待ち</span>
+  <h1>作業標準転記 解析と移植方針</h1>
+  <p class="sub">旧書式の作業標準書（Excel）を新書式 Z512-R01 の原紙へ転記する VBA の全体像、残すべき業務ルール、不明点、Python Web 化の方針案</p>
+  <div class="meta">
+    <span>解析対象: frmMode.frm / frmMode.frx / modJisTransfer.bas / ExportSheet.bas / 【◇】汎用.bas</span>
+    <span>更新: 2026-10-02（VBA 実出力との照合・基盤調査・方針確定）</span>
+    <span>状態: 手順1〜7 完了。VBA 実出力4冊とセル単位で全一致（§10）。移植先 excel-format-converter は空のリポジトリ。<strong>実装（手順8）はご確認待ち</strong></span>
+  </div>
+</header>
+
+<!-- ============================================================ -->
+<section id="s0">
+  <h2><span class="num">0</span>このVBAは何をしているシステムか</h2>
+  <p>Excel マクロブック（原紙「作業標準」シートを内蔵）の中で動く<strong>書式変換ツール</strong>です。利用者が旧書式の作業標準書ブック（.xls / .xlsx / .xlsm）を1冊選ぶと、ブック内の各ページシートを読み、見出し語（分類ＮＯ・区分・工程・作業名・危険度レベル・制定・改定、ＮＯ・作業手順・急所・使用治工具・判定基準・異常処置・備考）を<strong>位置に頼らず文字で探して</strong>、新書式の決まった座標へ値を書き写します。</p>
+  <div class="grid2">
+    <div class="card">
+      <h4>転記の3本柱（起動フォームで選択）</h4>
+      <ul>
+        <li><strong>文字列</strong>: ヘッダー7項目（1枚目のみ）＋ 明細6ブロックを「NO行」単位で新書式へステップ配置。行間隔（空けなし〜6行空け）を選べる。明細が1ページに収まらなければ原紙の2ページ目テンプレートを自動追加</li>
+        <li><strong>写真</strong>: msoPicture / msoLinkedPicture を旧シート上の位置・サイズのまま、対応するページブロックへ複製</li>
+        <li><strong>図</strong>: 写真以外の図形（オートシェイプ等、コメント除く）を同様に複製</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>付随機能</h4>
+      <ul>
+        <li>和暦（H/S/R・平成/昭和/令和・年号なし）→ 西暦「yyyy年m月d日」変換（制定・改定のみ）</li>
+        <li>結合セル・列追加・見出し列と本文列のズレ・2名分担（A担当/B担当）書式への対応</li>
+        <li>転記ログシート（項目ごとの成功・未検出・空欄）と DebugLog ファイル</li>
+        <li>転記済みシートの一括削除、操作説明書（HTML）を開く</li>
+      </ul>
+    </div>
+  </div>
+  <div class="callout">
+    <p><strong>重要な性質:</strong> 原紙のラベル配置は固定（6行目ラベル・7行目値、8行目に明細見出し）。旧書式側は固定でないため、「探す」「隣を読む」「連結する」のヒューリスティックが本体です。移植ではこのヒューリスティックを<strong>1つも簡略化せず</strong>同じ順序・同じ閾値で再現することが一致の条件になります。</p>
+  </div>
+  <div class="callout warn">
+    <p><strong>進み具合:</strong> 手順1〜7（構造解析・業務フロー・基盤調査・流用の特定・対応表・不明点・方針）が終わりました。VBA の手順をなぞった Python の試算は、受け取った VBA 実出力4冊と<strong>値・書体・結合・転記ログのすべてで一致</strong>しています（§10）。実装（手順8）はご確認後に始めます。</p>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="s1">
+  <h2><span class="num">1</span>構造解析（モジュール構成）</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>種別</th><th>名前</th><th>行数</th><th>役割</th><th>備考</th></tr></thead>
+    <tbody>
+      <tr><td>標準モジュール</td><td class="mono">modJisTransfer</td><td class="c">1,860</td><td>転記の本体。型定義・設定定数・メイン処理・検索・西暦変換・配置・図形複製・ログ・削除・説明書</td><td>「作業標準転記用」。処理の 95% がここ</td></tr>
+      <tr><td>標準モジュール</td><td class="mono">ExportSheet</td><td class="c">187</td><td>開発・解析補助。全シート再表示、Main 以外を VeryHidden、アクティブシートの構造（セル・結合・罫線・図形）を一覧シートへ書き出し</td><td>転記フローからは呼ばれない。Python 側テスト用の実データ採取に<strong>そのまま使える</strong></td></tr>
+      <tr><td>標準モジュール</td><td class="mono">【◇】汎用</td><td class="c">1,031</td><td>梱包課ツール群の共通モジュール（ADO/Access 接続、SQL リトライ、レジストリ保存、UNC パス定数）</td><td><code>Option Private Module</code>。本ツールが使うのは <code>PATH_説明書</code> 定数の<strong>1つだけ</strong></td></tr>
+      <tr><td>UserForm</td><td class="mono">frmMode</td><td class="c">69</td><td>起動メニュー。転記対象（文字列/写真/図）と行間隔を選び、転記実行・シート削除・説明書・閉じる</td><td>frx から取り出した見出し: 「転記データ選択」「作業案内とヘルプ」「書式：Z512-R01へ1行毎に空けて手直し前提で転記されます。写真と図は元座標の位置で貼り付けます。」</td></tr>
+      <tr><td>クラスモジュール</td><td colspan="4" class="small">なし（提供ファイルに存在しない）</td></tr>
+      <tr><td>シートモジュール</td><td colspan="4" class="small">提供なし。<code>HideOtherSheets</code> が参照する「Main」シート（起動ボタン置き場と推定）と、原紙「作業標準」シートの中身は未提供（§11 Q02・Q03）</td></tr>
+      <tr><td>ThisWorkbook</td><td colspan="4" class="small">提供なし。<code>ThisWorkbook.FollowHyperlink</code> を使うだけで、イベント処理の有無は不明</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>UserForm frmMode のコントロール（frx から復元）</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>コントロール</th><th>種類</th><th>表示</th><th>初期値 / 動作</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">chkText</td><td>CheckBox</td><td>文字列</td><td>True</td></tr>
+      <tr><td class="mono">chkPhoto</td><td>CheckBox</td><td>写真(旧書式の位置サイズのまま複製)</td><td>False</td></tr>
+      <tr><td class="mono">chkShape</td><td>CheckBox</td><td>図(オートシェイプ等)</td><td>False</td></tr>
+      <tr><td class="mono">cmbPitch</td><td>ComboBox</td><td>行間（空けなし / 1行空け … 6行空け）</td><td>ListIndex=1（1行空け）。<code>g_StepRowPitch = ListIndex + 1</code>（1〜7）</td></tr>
+      <tr><td class="mono">btnRun</td><td>Button</td><td>転記実行</td><td>3つとも未選択なら警告して中断。設定を公開変数へ → フォームを隠して <code>Main_Transfer</code> → 再表示</td></tr>
+      <tr><td class="mono">btnDelete</td><td>Button</td><td>シート削除</td><td><code>DeleteTransferredSheets</code></td></tr>
+      <tr><td class="mono">btnManual</td><td>Button</td><td>説明書</td><td><code>OpenManual</code></td></tr>
+      <tr><td class="mono">btnClose</td><td>Button</td><td>閉じる</td><td><code>Unload Me</code></td></tr>
+      <tr><td class="mono">Frame1 / Frame2 / Label2 / Label3</td><td>枠・ラベル</td><td>転記データ選択 / 作業案内とヘルプ / 書式説明文 / 行間</td><td>表示のみ</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>依存関係図</h3>
+  <pre class="mermaid">
+flowchart LR
+  Main["Mainシート(推定)<br/>ボタン → ShowMenu"] --> F["frmMode<br/>(UserForm)"]
+  F -->|btnRun| MT["modJisTransfer.Main_Transfer"]
+  F -->|btnDelete| DEL["modJisTransfer.DeleteTransferredSheets"]
+  F -->|btnManual| MAN["modJisTransfer.OpenManual"]
+  MT --> TPL["原紙シート「作業標準」<br/>(同一ブック・未提供)"]
+  MT --> OLD["旧書式ブック<br/>.xls/.xlsx/.xlsm<br/>(ダイアログで選択)"]
+  MT --> OUT["出力: 転記結果(_n) / 転記ログ(_n)<br/>(同一ブックに追加)"]
+  MT --> DBG["DebugLog / ResetDebugLog / CloseDebugLog<br/>(定義モジュール未提供)"]
+  MAN --> GEN["【◇】汎用.PATH_説明書"]
+  MAN --> HTML["\\\\nlmfangyshrd\\…\\説明書\\<br/>作業標準転記_説明書.html"]
+  MT --> XL["Excel COM<br/>Copy/Paste, Shapes, HPageBreaks,<br/>Merge/UnMerge, Protect, Font"]
+  EX["ExportSheet<br/>(開発補助・独立)"] -.-> XL
+  style DBG stroke:#b23a28,stroke-dasharray:4 3
+  style TPL stroke:#b23a28,stroke-dasharray:4 3
+  style Main stroke:#b23a28,stroke-dasharray:4 3
+  </pre>
+  <p class="small">赤破線 = 提供されていない要素。<code>DebugLog</code> 系3プロシージャはどのモジュールにも定義がなく、別モジュール（または別ブック参照）に存在するはずです。</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="s2">
+  <h2><span class="num">2</span>Public / Private 関数・Sub 一覧</h2>
+
+  <h3>modJisTransfer（型・変数）</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>区分</th><th>名前</th><th>内容</th></tr></thead>
+    <tbody>
+      <tr><td><span class="pill pub">Public Type</span></td><td class="mono">HeaderItem</td><td>Name（項目名）/ Keyword（旧書式の検索語、<code>|</code> 区切りで別名）/ DestCell（新書式の固定セル番地。空なら転記しない）</td></tr>
+      <tr><td><span class="pill pub">Public Type</span></td><td class="mono">DetailBlock</td><td>Name / Keyword / HasPhoto（現行コードでは参照されるが分岐に影響しない）/ NewColValue（新書式の書き込み列）</td></tr>
+      <tr><td><span class="pill prv">Private Type</span></td><td class="mono">BlockRange</td><td>Name / colFrom / colTo / HasPhoto / Found（旧書式での列範囲の検出結果）</td></tr>
+      <tr><td><span class="pill pub">Public 変数</span></td><td class="mono">g_DoText, g_DoPhoto, g_DoShape, g_ModeSet, g_StepRowPitch</td><td>フォームから渡される実行モード。<code>Main_Transfer</code> を直接実行した場合は 文字列のみ・1行空け</td></tr>
+      <tr><td><span class="pill prv">Private 変数</span></td><td class="mono">mwsOut, mCurRow, mPageCount, mDataEndRow, msLogSheet</td><td>出力シート・明細カーソル行・新書式ページ数・現ページのデータ終端行・ログシート名</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>modJisTransfer（プロシージャ 45）</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>可視性</th><th>名前</th><th>種類</th><th>役割（要点）</th><th>呼び出し元</th></tr></thead>
+    <tbody>
+      <tr><td><span class="pill pub">Public</span></td><td class="mono">GetHeaderItems</td><td>Function → HeaderItem()</td><td>ヘッダー7項目の定義（§6 表A）</td><td>ScanAndPlace, IsLabelLikeText</td></tr>
+      <tr><td><span class="pill prv">Private</span></td><td class="mono">SetHeader</td><td>Sub</td><td>HeaderItem の値セット</td><td>GetHeaderItems</td></tr>
+      <tr><td><span class="pill pub">Public</span></td><td class="mono">GetDetailBlocks</td><td>Function → DetailBlock()</td><td>明細6ブロックの定義（§6 表B）</td><td>DetectBlockRanges, PlaceDetailRow, IsLabelLikeText</td></tr>
+      <tr><td><span class="pill prv">Private</span></td><td class="mono">SetBlock</td><td>Sub</td><td>DetailBlock の値セット</td><td>GetDetailBlocks</td></tr>
+      <tr><td><span class="pill pub">Public</span></td><td class="mono">NormalizeForMatch</td><td>Function → String</td><td>空白系文字（§5.1 のコードポイント）を1文字ずつ除去</td><td>多数</td></tr>
+      <tr><td><span class="pill prv">Private</span></td><td class="mono">DetectAbHeaders</td><td>Function → Boolean</td><td>作業手順ブロック見出し直下1行から担当名2つを検出（§5.8）</td><td>ScanDetailRows</td></tr>
+      <tr><td><span class="pill pub">Public</span></td><td class="mono">Main_Transfer</td><td>Sub</td><td>メイン処理（§4）</td><td>frmMode.btnRun_Click</td></tr>
+      <tr><td><span class="pill pub">Public</span></td><td class="mono">GetOldPageSheets</td><td>Function → Collection</td><td>可視シートから除外名を外し、「ページ中」表記のページ番号で昇順ソート</td><td>Main_Transfer</td></tr>
+      <tr><td><span class="pill prv">Private</span></td><td class="mono">GetPageNumberFromSheet</td><td>Function → Long</td><td>「全○ページ中△ページ」から△を抽出（全角数字対応）。無ければブック順</td><td>GetOldPageSheets</td></tr>
+      <tr><td><span class="pill pub">Public</span></td><td class="mono">CreateOutputSheet</td><td>Sub</td><td>原紙を末尾へコピー→「転記結果(_n)」。表示化・保護解除・原紙保護・30行目以降削除・カーソル初期化・記入例消去</td><td>Main_Transfer</td></tr>
+      <tr><td><span class="pill pub">Public</span></td><td class="mono">GetNewPageStartRow</td><td>Function → Long</td><td>P=1→1、P≧2→ 29+(P−2)×23+1</td><td>EnsureSpace, ForceAddPage, CopyShapesKeepLayout</td></tr>
+      <tr><td><span class="pill pub">Public</span></td><td class="mono">EnsureSpace</td><td>Sub</td><td>カーソルがデータ終端を超えたら原紙30:52行を複製してページ追加、改ページ挿入</td><td>PlaceDetailRow</td></tr>
+      <tr><td><span class="pill pub">Public</span></td><td class="mono">GetUniqueSheetName</td><td>Function → String</td><td>重複時 <code>_2, _3…</code></td><td>CreateOutputSheet, InitLogSheet</td></tr>
+      <tr><td><span class="pill pub">Public</span></td><td class="mono">ValidateTemplate</td><td>Function → Boolean</td><td>原紙の主要ラベル7か所を確認（§5.0）</td><td>Main_Transfer</td></tr>
+      <tr><td><span class="pill prv">Private</span></td><td class="mono">CheckLabel</td><td>Function → Boolean</td><td>正規化後の部分一致でラベル確認、NG は DebugLog</td><td>ValidateTemplate</td></tr>
+      <tr><td><span class="pill prv">Private</span></td><td class="mono">ClearDataArea</td><td>Sub</td><td>行範囲の ClearContents ＋ コメント以外の図形（TopLeftCell が範囲内）を削除</td><td>CreateOutputSheet, EnsureSpace, ForceAddPage</td></tr>
+      <tr><td><span class="pill pub">Public</span></td><td class="mono">ScanAndPlace</td><td>Sub</td><td>1シート分: 文字列（1枚目のみヘッダー）→ 明細 → 写真/図</td><td>Main_Transfer</td></tr>
+      <tr><td><span class="pill prv">Private</span></td><td class="mono">PlaceHeaderText</td><td>Sub</td><td>ヘッダー1項目: 検索→隣接値→西暦変換→固定セルへ→フォント→ログ</td><td>ScanAndPlace</td></tr>
+      <tr><td><span class="pill pub">Public</span></td><td class="mono">FindKeywordNormalized</td><td>Function → Range</td><td>正規化部分一致で検索。単セル一致優先、無ければ右連結一致。最左列を採用（§5.2）</td><td>多数</td></tr>
+      <tr><td><span class="pill pub">Public</span></td><td class="mono">GetAdjacentValue</td><td>Function → String</td><td>右隣→真下→同一セル切出→右下 の優先順で値取得（§5.3）</td><td>PlaceHeaderText</td></tr>
+      <tr><td><span class="pill pub">Public</span></td><td class="mono">IsLabelLikeText</td><td>Function → Boolean</td><td>ラベル語で始まるか（§5.4）</td><td>GetAdjacentValue</td></tr>
+      <tr><td><span class="pill pub">Public</span></td><td class="mono">ConvertToSeireki</td><td>Function → String</td><td>和暦→西暦（§5.5）</td><td>PlaceHeaderText</td></tr>
+      <tr><td><span class="pill pub">Public</span></td><td class="mono">IsBlankDatePlaceholder</td><td>Function → Boolean</td><td>数字を含まない「年…日」は未記入扱い</td><td>GetAdjacentValue</td></tr>
+      <tr><td><span class="pill prv">Private</span></td><td class="mono">DetectBlockRanges</td><td>Function → BlockRange()</td><td>6ブロックの見出し列を検出し列範囲を確定、ズレ補正へ（§5.6）</td><td>ScanDetailRows</td></tr>
+      <tr><td><span class="pill prv">Private</span></td><td class="mono">FixColumnShiftForAllBlocks</td><td>Sub</td><td>見出し列と1列手前のデータ行数を比較し、2倍以上なら範囲を手前へ拡張（§5.6）</td><td>DetectBlockRanges</td></tr>
+      <tr><td><span class="pill prv">Private</span></td><td class="mono">IsColOwnedByOther</td><td>Function → Boolean</td><td>列が他ブロックの範囲内か</td><td>FixColumnShiftForAllBlocks</td></tr>
+      <tr><td><span class="pill prv">Private</span></td><td class="mono">ScanDetailRows</td><td>Sub</td><td>NO行の検出、AB分担判定（シート単位1回）、明細ごとの行範囲決定（§5.7）</td><td>ScanAndPlace</td></tr>
+      <tr><td><span class="pill prv">Private</span></td><td class="mono">GetActualLastRow</td><td>Function → Long</td><td>A〜Z列それぞれの End(xlUp) の最大。0なら100</td><td>ScanDetailRows</td></tr>
+      <tr><td><span class="pill prv">Private</span></td><td class="mono">PlaceDetailRow</td><td>Sub</td><td>明細1件を同一行へ配置、NO書込、カーソル送り（§5.9）</td><td>ScanDetailRows</td></tr>
+      <tr><td><span class="pill prv">Private</span></td><td class="mono">GetKyushoStartColOrDefault</td><td>Function → Long</td><td>急所ブロック開始列−1（B担当欄の終端厳格化）</td><td>PlaceDetailRow</td></tr>
+      <tr><td><span class="pill prv">Private</span></td><td class="mono">PlaceWorkStepsAB</td><td>Sub</td><td>作業手順を C:D（A担当）と E（B担当）へ分割書込（§5.8）</td><td>PlaceDetailRow</td></tr>
+      <tr><td><span class="pill prv">Private</span></td><td class="mono">JoinCellsText</td><td>Function → String</td><td>範囲内の非空セルを LF 連結。結合セルは左上が範囲内なら採用</td><td>PlaceDetailRow, PlaceWorkStepsAB</td></tr>
+      <tr><td><span class="pill prv">Private</span></td><td class="mono">JoinCellsTextStrict</td><td>Function → String</td><td>同上だが結合範囲全体が範囲内の場合のみ採用（B担当欄専用）</td><td>PlaceWorkStepsAB</td></tr>
+      <tr><td><span class="pill prv">Private</span></td><td class="mono">ApplySourceFont</td><td>Sub</td><td>Meiryo UI 固定、太字・文字色を転記元から継承（失敗は無視）</td><td>PlaceHeaderText, PlaceDetailRow, PlaceWorkStepsAB</td></tr>
+      <tr><td><span class="pill prv">Private</span></td><td class="mono">CopyShapesKeepLayout</td><td>Sub</td><td>写真/図を対応ページブロックへ位置保持で複製。失敗はスキップしログ（§5.10）</td><td>ScanAndPlace</td></tr>
+      <tr><td><span class="pill prv">Private</span></td><td class="mono">ForceAddPage</td><td>Sub</td><td>無条件にページブロック追加（図形用）</td><td>CopyShapesKeepLayout</td></tr>
+      <tr><td><span class="pill prv">Private</span></td><td class="mono">ShapeTypeName</td><td>Function → String</td><td>mso 種別 → 日本語名</td><td>CopyShapesKeepLayout</td></tr>
+      <tr><td><span class="pill pub">Public</span></td><td class="mono">InitLogSheet</td><td>Sub</td><td>「転記ログ(_n)」作成、見出し6列</td><td>Main_Transfer</td></tr>
+      <tr><td><span class="pill pub">Public</span></td><td class="mono">WriteLog</td><td>Sub</td><td>ログ1行追記（§3 出力）</td><td>多数</td></tr>
+      <tr><td><span class="pill pub">Public</span></td><td class="mono">ShowMenu</td><td>Sub</td><td>frmMode.Show（ボタン登録用の起動口）</td><td>Main シートのボタン（推定）</td></tr>
+      <tr><td><span class="pill pub">Public</span></td><td class="mono">DeleteTransferredSheets</td><td>Sub</td><td>転記結果/転記ログで始まるシートを確認後に全削除。可視シートが0になるなら原紙を表示</td><td>frmMode.btnDelete_Click</td></tr>
+      <tr><td><span class="pill pub">Public</span></td><td class="mono">OpenManual</td><td>Sub</td><td>説明書 HTML を既定ブラウザで開く</td><td>frmMode.btnManual_Click</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>frmMode / ExportSheet / 【◇】汎用</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>モジュール</th><th>可視性</th><th>名前</th><th>役割</th><th>本ツールでの使用</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">frmMode</td><td><span class="pill prv">Private</span></td><td class="mono">UserForm_Initialize</td><td>初期値（文字列のみ ON、1行空け）</td><td>使用</td></tr>
+      <tr><td class="mono">frmMode</td><td><span class="pill prv">Private</span></td><td class="mono">btnRun_Click / btnDelete_Click / btnClose_Click / btnManual_Click</td><td>各ボタン</td><td>使用</td></tr>
+      <tr><td class="mono">ExportSheet</td><td><span class="pill pub">Public(暗黙)</span></td><td class="mono">ShowAllSheets</td><td>全シートを可視化</td><td>保守用</td></tr>
+      <tr><td class="mono">ExportSheet</td><td><span class="pill pub">Public(暗黙)</span></td><td class="mono">HideOtherSheets</td><td>「Main」以外を xlSheetVeryHidden</td><td>配布前の整備用（推定）</td></tr>
+      <tr><td class="mono">ExportSheet</td><td><span class="pill pub">Public(暗黙)</span></td><td class="mono">ExportDetailedSheetStructure</td><td>ActiveSheet の UsedRange を走査し「詳細構造分析_yyyymmdd_hhmmss」シートへ 9列（セルタイプ/番地/Y1/X1/Y2/X2/結合マス数/値・図形テキスト/罫線・図形名）で書き出す</td><td>解析用。<strong>テストデータ採取にそのまま流用可</strong></td></tr>
+      <tr><td class="mono">【◇】汎用</td><td><span class="pill pub">Public Const</span></td><td class="mono">PATH_説明書</td><td>説明書フォルダ UNC</td><td><strong>唯一の使用箇所</strong>（OpenManual）</td></tr>
+      <tr><td class="mono">【◇】汎用</td><td><span class="pill pub">Public</span></td><td class="mono">ExecuteSQLWithRetry, GetRecordsArrSafe, GetFieldsArrSafe, IsLockError, adoSQL, BuildSQLLiteral, adoConnection, adoRecordset, PathCheck, GetFileSystemType, adoFields, adoRecords, adoFieldkeyNo, AdoArr, GetFieldsArr, GetRecordsArr, AddWS, WsCheck, ShowFormSingle, GetColIdxByName, MaterialDBFullPath, NowDBString, SanitizeForDB, AdoTypeToCategory, GetFieldTypeCategory, LoadSelected, GetSelectedLineName, SaveSelected, Test_ClearRegistry, ClearLineNo</td><td>Access(ACE/Jet) 接続・SQL・配列化・レジストリ設定（他ツール用）</td><td>未使用（移植対象外）</td></tr>
+      <tr><td class="mono">【◇】汎用</td><td><span class="pill prv">Private</span></td><td class="mono">ReadArrWithRetry, GetAdoArr, adoCommand, adoDic, FileExtensionType, Sleep(API)</td><td>内部補助</td><td>未使用</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- ============================================================ -->
+<section id="s3">
+  <h2><span class="num">3</span>入力データ・出力内容・外部依存</h2>
+  <div class="grid2">
+    <div class="card">
+      <h4>入力</h4>
+      <ul>
+        <li><strong>旧書式ブック</strong>（.xls / .xlsx / .xlsm）: <code>Application.GetOpenFilename</code> で1冊選択、読み取り専用で開く</li>
+        <li>対象シート: 可視かつ、名前が「改訂履歴 / RA / 危険源分析例 / 目次 / 表紙」に<strong>一致または前方一致しない</strong>もの（<code>OLD_SHEET_PREFIX=""</code> のため接頭辞条件なし）</li>
+        <li>シート順: 各シート内の「全○ページ中△ページ」の△で昇順。無いシートはブック内順序を代用</li>
+        <li><strong>原紙</strong>「作業標準」シート（マクロブック内蔵、Z512-R01）: 1〜29行=1ページ目、30〜52行=2ページ目以降のテンプレート</li>
+        <li>フォーム入力: 文字列/写真/図のON/OFF、行間隔（1〜7）</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>出力</h4>
+      <ul>
+        <li><strong>転記結果(_n)</strong> シート: マクロブック末尾に追加。保存は利用者が手動（コードは <code>Save</code> しない）</li>
+        <li><strong>転記ログ(_n)</strong> シート: 6列 ＝ 旧書式ページ（「n枚目」）/ 項目名 / 結果 / 旧書式の検出位置（<code>シート名!番地</code>）/ 新書式の配置行（「n行目」）/ 処理日時（yyyy/mm/dd hh:nn:ss）</li>
+        <li>結果文言: 転記成功 / 未検出のためスキップ / キーワードは有るがデータ空欄 / データ空欄のためスキップ / NO列が検出できず明細スキャンをスキップ / n枚目を自動追加 / 位置サイズ保持で複製(種別) / コピー失敗のためスキップ(種別) / 貼付失敗のためスキップ(種別)</li>
+        <li><strong>DebugLog ファイル</strong>: 診断ログ（定義モジュール未提供のため、出力先・形式は不明 → Q01）</li>
+        <li>MsgBox: 完了サマリ（旧書式ページ数・新書式ページ数・出力/ログシート名）、各種警告</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>外部依存</h4>
+      <ul>
+        <li><strong>Excel 本体（COM）</strong>: Workbooks.Open、Worksheet.Copy、Rows.Copy/Delete、Shape.Copy/Paste、HPageBreaks、Protect/Unprotect、Merge/UnMerge、Font、UsedRange、End(xlUp)、FollowHyperlink</li>
+        <li><strong>ネットワーク</strong>: <code>\\nlmfangyshrd\各課共有\0130_日軽稲沢\梱包課\AIM\【■】_参照用ファイル\説明書\作業標準転記_説明書.html</code>（説明書ボタンのみ）</li>
+        <li><strong>Access / ADO / レジストリ</strong>: 転記フローでは<strong>使用なし</strong>（汎用モジュールの機能は他ツール用）</li>
+        <li><strong>Scripting.Dictionary</strong>: JoinCellsText の結合セル重複排除</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>他ブック・共通モジュールへの依存</h4>
+      <ul>
+        <li>【◇】汎用 の <code>PATH_説明書</code>（定数1つ）</li>
+        <li>未提供モジュールの <code>DebugLog(msg, [flag])</code> / <code>ResetDebugLog</code> / <code>CloseDebugLog</code></li>
+        <li>外部ブック参照（<code>Workbooks("…")</code> やライブラリ参照）は見当たらない</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="s4">
+  <h2><span class="num">4</span>処理フロー</h2>
+  <pre class="mermaid">
+flowchart TD
+  A["ShowMenu → frmMode 表示"] --> B["btnRun: 対象1つ以上? / g_* 設定 / pitch = index+1"]
+  B --> C["Main_Transfer<br/>ResetDebugLog"]
+  C --> D{"旧書式ブック選択<br/>GetOpenFilename"}
+  D -->|キャンセル| Z["Finalize: 旧ブックを閉じる(保存なし)<br/>CloseDebugLog"]
+  D -->|選択| E["Workbooks.Open ReadOnly"]
+  E --> F["GetOldPageSheets<br/>可視・除外名以外・ページ番号順"]
+  F -->|0枚| F0["MsgBox 対象シートなし"] --> Z
+  F -->|1枚以上| G{"ValidateTemplate<br/>原紙ラベル7か所"}
+  G -->|NG| G0["MsgBox 原紙レイアウト異常"] --> Z
+  G -->|OK| H["CreateOutputSheet<br/>原紙コピー→転記結果(_n)<br/>page=1 cursor=11 end=27 記入例消去"]
+  H --> I["InitLogSheet → 転記ログ(_n)"]
+  I --> J["for P = 1..枚数: ScanAndPlace(シートP, P)"]
+  J --> K["MsgBox 完了サマリ"] --> Z
+  J -.->|実行時エラー| X["ErrHandler: DebugLog + MsgBox<br/>→ Finalize"]
+  </pre>
+
+  <h3>ScanAndPlace（旧書式1シート分）</h3>
+  <pre class="mermaid">
+flowchart TD
+  S["ScanAndPlace(ws, oldP)"] --> T{"g_DoText?"}
+  T -->|Yes| U{"oldP = 1?"}
+  U -->|Yes| V["ヘッダー7項目を順に PlaceHeaderText<br/>(A1:Z100 で検索 → 隣接値 → 制定/改定は西暦化 → 固定セル)"]
+  U -->|No| W["ヘッダーはスキップ"]
+  V --> X1["ScanDetailRows"]
+  W --> X1
+  X1 --> X2["DetectBlockRanges(6ブロック見出し列→列範囲)<br/>FixColumnShiftForAllBlocks"]
+  X2 --> X3["NO行検出: A1:B(lastRow) の正の整数"]
+  X3 -->|0件| X4["ログ: NO列が検出できず… → 明細なし"]
+  X3 -->|1件以上| X5["DetectAbHeaders(シート単位で1回)"]
+  X5 --> X6["各NO行: rowFrom=NO行, rowTo=次NO行−1<br/>(最後は +9行、lastRow まで)"]
+  X6 --> X7["PlaceDetailRow: EnsureSpace → 各ブロック JoinCellsText → 新書式同一行へ<br/>作業手順かつAB → PlaceWorkStepsAB<br/>何か書けたら NO(B列) 書込 & cursor += pitch"]
+  T -->|No| Y{"g_DoPhoto or g_DoShape?"}
+  X7 --> Y
+  X4 --> Y
+  Y -->|Yes| Y1["CopyShapesKeepLayout: page数 < oldP なら ForceAddPage<br/>図形を Copy/Paste し top = ページ先頭 + 元top, left = 元left"]
+  Y -->|No| END["次のシート"]
+  Y1 --> END
+  </pre>
+
+  <h3>新書式ページとカーソルの数値</h3>
+  <div class="tbl"><table class="layout">
+    <thead><tr><th>新書式ページ</th><th>行範囲</th><th>先頭行の式</th><th>明細データ領域</th><th>行間隔2（1行空け）で入る明細数</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>1〜29（原紙 1:29）</td><td>1</td><td class="dat">11〜27（17行）</td><td>9件（11,13,…,27）</td></tr>
+      <tr><td>2</td><td>30〜52（原紙 30:52 の複製）</td><td>29+(2−2)×23+1 = 30</td><td class="dat">33〜51（19行）</td><td>10件（33,…,51）</td></tr>
+      <tr><td>3</td><td>53〜75</td><td>29+(3−2)×23+1 = 53</td><td class="dat">56〜74</td><td>10件</td></tr>
+      <tr><td>P</td><td>…</td><td>29+(P−2)×23+1</td><td class="dat">先頭+3 〜 先頭+21</td><td>—</td></tr>
+    </tbody>
+  </table></div>
+  <p class="small">EnsureSpace の判定は <code>mCurRow + 1 − 1 &lt;= mDataEndRow</code>（1件分）。27行目に書いた後 cursor=29 となり、次の明細で 29 &gt; 27 → ページ追加 → cursor=33。ページ追加のたびに <code>HPageBreaks.Add</code> と記入例消去、ログ「(システム) n枚目を自動追加」。</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="s5">
+  <h2><span class="num">5</span>判定ロジック詳細（移植で一字一句そろえる部分）</h2>
+
+  <h3>5.0 原紙検証 ValidateTemplate</h3>
+  <p>原紙の以下7セルを <code>NormalizeForMatch</code> 後の<strong>部分一致</strong>で確認。1つでも欠けると転記しない。</p>
+  <div class="tbl"><table><thead><tr><th>B6</th><th>D6</th><th>E6</th><th>F6</th><th>I6</th><th>B8</th><th>C8</th></tr></thead>
+  <tbody><tr><td>分類ＮＯ</td><td>区分</td><td>工程</td><td>作業名</td><td>制定</td><td>ＮＯ</td><td>作業手順</td></tr></tbody></table></div>
+
+  <h3>5.1 正規化 NormalizeForMatch</h3>
+  <p>文字列を1文字ずつ <code>AscW</code>（負なら +65536）で見て、次のコードポイントを<strong>除去</strong>する。それ以外は一切変えない（大小・全半角の統一はしない）。</p>
+  <pre>32 (半角SP)  12288 (全角SP U+3000)  160 (NBSP)  8192〜8202 (U+2000〜U+200A)
+8239 (U+202F)  8288 (U+2060)  65279 (U+FEFF BOM)  9 (TAB)</pre>
+
+  <h3>5.2 キーワード検索 FindKeywordNormalized(範囲, "語1|語2|…")</h3>
+  <div class="step"><span class="n">1</span><div>範囲内の全セルを行優先で走査。空(<code>IsEmpty</code>)は飛ばす</div></div>
+  <div class="step"><span class="n">2</span><div><strong>単セル一致</strong>: 正規化したセル値に、正規化したいずれかの語が<strong>部分文字列として含まれる</strong>（<code>InStr &gt; 0</code>）</div></div>
+  <div class="step"><span class="n">3</span><div>単セル一致しなかったセルだけ、<strong>右連結一致</strong>: 右隣が空になるまで最大5セル（PAIR_SPAN）を正規化して連結し、同様に部分一致（「急」「所」が分割された見出し対応）</div></div>
+  <div class="step"><span class="n">4</span><div>複数ヒット時は <strong>最も左の列</strong>（同じ列なら先に見つかった＝上の行）を採用。単セル一致が1件でもあれば連結一致は使わない</div></div>
+  <p class="small">注意: 「分類No」の別名に「分類」単独が含まれるため、「分類」を含む任意のセルが候補になる。ヘッダー・ブロック検出とも検索範囲は <code>A1:Z100</code> 固定（UsedRange が A 列を含まない実データがあったため）。</p>
+
+  <h3>5.3 隣接値取得 GetAdjacentValue（ヘッダー用）</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>優先</th><th>位置（基準＝ヒットセルの結合範囲）</th><th>採用条件</th></tr></thead>
+    <tbody>
+      <tr><td class="c">1</td><td>右隣（結合範囲の右端列の次。結合なら左上）</td><td>Trim後 非空 かつ <code>Not IsLabelLikeText</code> かつ <code>Not IsBlankDatePlaceholder</code></td></tr>
+      <tr><td class="c">2</td><td>真下（結合範囲の下端行の次）</td><td>同上</td></tr>
+      <tr><td class="c">3</td><td>同一セル切出: 各別名を<strong>原文のまま</strong>（正規化なし）<code>InStr</code>。最初に見つかった語の後ろを取り、先頭の「:： 　」を剥がして Trim</td><td>非空 かつ Not IsBlankDatePlaceholder。見つかった語が条件を満たさなければ<strong>他の別名は試さない</strong>（Exit For）</td></tr>
+      <tr><td class="c">4</td><td>右下（結合範囲の右下の斜め隣）</td><td>Not IsLabelLikeText かつ Not IsBlankDatePlaceholder（<strong>空文字でも採用</strong>＝結果は ""）</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>5.4 ラベル語判定 IsLabelLikeText</h3>
+  <p>正規化した値が、次の語集合（各語を正規化、長さ2以上）の<strong>いずれかで始まる</strong>なら True。</p>
+  <pre>ヘッダー別名: 分類ＮＯ 分類Ｎ０ 分類NO 分類N0 分類 区分 工程 作業名 危険度レベル 制定 改定 改訂
+ブロック別名: 作業手順 急所 成否 使用治工具 判定基準 異常処置 備考
+追加語(EXTRA_LABEL_KEYWORDS): 課長 組長 作業長 危険度レベル 品証 制定 改定 改訂 区分 工程 作業名 分類 ＮＯ NO</pre>
+
+  <h3>5.5 和暦→西暦 ConvertToSeireki（制定・改定にのみ適用）</h3>
+  <div class="step"><span class="n">1</span><div>原文に「年」が<strong>無く</strong> <code>IsDate</code> が True → <code>Format(CDate(値), "yyyy年m月d日")</code> で終了（Excel/Windows の ja-JP ロケール依存）</div></div>
+  <div class="step"><span class="n">2</span><div>正規化（空白除去）。空なら原文を返す。全角数字 → 半角</div></div>
+  <div class="step"><span class="n">3</span><div>「年」「月」「日」の位置を取る。年が無い／月が無い／月が年より前 → <strong>原文のまま返す</strong></div></div>
+  <div class="step"><span class="n">4</span><div>「年」より前の文字列 head を判定:
+    <ul>
+      <li>先頭2文字 平成→基準1988 / 令和→2018 / 昭和→1925。残りが年数</li>
+      <li>先頭1文字（大文字化）H→1988 / R→2018 / S→1925。残りが年数</li>
+      <li>数値: 4桁ならそのまま西暦。<strong>それ以外（1〜3桁）はすべて平成（+1988）と推定</strong>し DebugLog に根拠を記録</li>
+      <li>上記以外（大正・明治・T・M・「制定H19」のような接頭辞付き等）→ 原文のまま返す</li>
+    </ul></div></div>
+  <div class="step"><span class="n">5</span><div>月＝年〜月の間、日＝月〜日の間（<strong>「日」が無ければ 1日</strong>）。いずれも数値でなければ原文のまま</div></div>
+  <div class="step"><span class="n">6</span><div>範囲外（年&lt;1900 or &gt;2100、月 1〜12 外、日 1〜31 外）→ 原文のまま。<strong>暦の妥当性（2月31日等）は見ない</strong></div></div>
+  <div class="step"><span class="n">7</span><div>出力は <code>yy & "年" & mm & "月" & dd & "日"</code>（ゼロ埋めなし、空白なし）</div></div>
+  <div class="callout warn">
+    <p><strong>コメントとコードの食い違い（Q06・Q07）:</strong> 関数ヘッダーのコメントは「12以下→令和、13以上→平成」「出力 yyyy/m/d」と書いていますが、コードは「年号なしは全て平成」「出力 yyyy年m月d日」です。移植はコードの挙動を基準にし、意図はご確認をお願いします。ご提示の例「H19年 9月 18日 → 2007年 9月 18日」の空白は、コードでは除去されて「2007年9月18日」になります。</p>
+  </div>
+
+  <h3>5.6 明細ブロックの列範囲 DetectBlockRanges ＋ 列ズレ補正</h3>
+  <div class="step"><span class="n">1</span><div>6ブロックの見出し語を <code>A1:Z100</code> で検索し、ヒット列を colFrom とする。未検出は Found=False</div></div>
+  <div class="step"><span class="n">2</span><div>colFrom 昇順に選択ソート（未検出は末尾）</div></div>
+  <div class="step"><span class="n">3</span><div>colTo ＝ 次の検出ブロックの colFrom − 1（次の colFrom が自分以下なら colTo=colFrom）。最後の検出ブロックは UsedRange の最終列</div></div>
+  <div class="step"><span class="n">4</span><div><strong>列ズレ補正</strong>（全ブロック、colFrom&gt;1）: 1行目〜UsedRange最終行で、見出し列と「1つ手前の列」の非空セル数を数える。<code>cntPrev &gt; 0 かつ cntPrev ≧ cntHeader × 2</code> のとき
+      <ul>
+        <li>他ブロックの colTo が手前列と一致 → そのブロックの colTo を1減らして譲り、自分の colFrom を手前へ</li>
+        <li>一致するブロックが無く、手前列が他ブロック範囲に含まれない（または自分が先頭）→ 自分の colFrom を手前へ</li>
+      </ul></div></div>
+  <p class="small">補正の走査順はソート後のインデックス順。前ブロックの colTo を削った結果 colTo &lt; colFrom になるケースの扱いはコード上未定義（そのまま負幅の範囲で JoinCellsText に渡る。Range は左右が入れ替わって成立する）。実データで確認が必要（Q11）。</p>
+
+  <h3>5.7 NO行の検出と明細の行範囲</h3>
+  <ul>
+    <li>lastRow ＝ <code>GetActualLastRow</code>（A〜Z各列の End(xlUp) の最大、0なら100）</li>
+    <li><code>A1:B(lastRow)</code> の各セルを行優先で見て、<code>IsNumeric</code> かつ &gt;0 かつ整数 → その<strong>行番号</strong>を NO 行として追加（A・Bの両方が該当すると同じ行が2回入る）</li>
+    <li>i番目の明細: rowFrom ＝ NO行(i)、rowTo ＝ NO行(i+1) − 1。最後は rowFrom + 10 − 1 を lastRow で上限。rowTo &lt; rowFrom なら rowFrom</li>
+  </ul>
+
+  <h3>5.8 AB分担（2名が同じ時間軸で作業する書式）</h3>
+  <ul>
+    <li>判定はシート単位で1回。作業手順ブロックの列範囲（colFrom〜colTo）、1〜(最初のNO行−1) の中で「作業手順」をもう一度検索し、その<strong>直下1行だけ</strong>を走査</li>
+    <li>直下行がすでに最初の NO 行以上なら AB なし</li>
+    <li>候補: Trim 後の長さ 3〜20、<code>Not IsNumeric</code>、<code>Not IsDate</code>、正規化文字列が除外語リスト（ＮＯ NO 作業手順 急所 成否 使用治工具 判定基準 異常処置 備考 分類No 分類 区分 工程 作業名 危険度レベル 制定 改定 改訂 課長 組長 作業長 品証）に<strong>完全一致しない</strong></li>
+    <li>候補が2つ以上 → 左から1つ目を A（colA, nameA）、2つ目を B（colB, nameB）。3つ目以降は無視</li>
+    <li>書込: A ＝ <code>JoinCellsText(rowFrom..rowTo, colA..colB−1)</code>、B ＝ <code>JoinCellsTextStrict(rowFrom..rowTo, colB..abEndCol)</code>。abEndCol ＝ 急所の colFrom−1（作業手順 colTo より小さいとき）、それ以外は作業手順 colTo</li>
+    <li>両方空なら何も書かない。それ以外は新書式 C:E を UnMerge し、A があれば C:D を Merge して書込、B があれば E に書込。担当名は<strong>セルには書かず</strong>ログのみ</li>
+  </ul>
+
+  <h3>5.9 明細配置 PlaceDetailRow</h3>
+  <ul>
+    <li>EnsureSpace(1) → detailRow ＝ mCurRow</li>
+    <li>検出ブロックを<strong>ソート順</strong>に処理。範囲 ＝ rowFrom..rowTo × colFrom..colTo。作業手順かつAB → PlaceWorkStepsAB（<strong>結果が空でも wroteAny=True</strong>）。それ以外 → JoinCellsText</li>
+    <li>値あり → ブロック名から新書式列（C/F/G/H/J/K）を引き、<code>列&amp;detailRow</code>（結合なら左上）へ書込、<code>ApplySourceFont(範囲の左上セル → 先)</code>、ログ「転記成功」</li>
+    <li>値なし かつ 作業手順以外 → ログ「データ空欄のためスキップ」（RESERVE_SLOT_ON_MISS=True、行は消費しない）。作業手順が空のときはログなし</li>
+    <li>wroteAny なら <code>B(detailRow)</code> ＝ 旧シート <strong>A列</strong>(rowFrom) の値、<code>mCurRow = detailRow + g_StepRowPitch</code>。何も書けなければカーソルは進まず NO も書かない</li>
+  </ul>
+
+  <h3>5.10 連結・フォント・図形</h3>
+  <ul>
+    <li><strong>JoinCellsText</strong>: 範囲内セルを行優先。結合セルは左上が範囲内のときのみ、左上番地で重複排除して1回。非空（Trim後）を <code>vbLf</code> で連結。<strong>Strict</strong> 版は結合範囲全体が範囲に収まるときのみ</li>
+    <li><strong>ApplySourceFont</strong>: <code>Font.Name="Meiryo UI"</code> 固定。太字・文字色は転記元（結合なら左上）から継承。Null（部分色付き）は変更しない。全体 On Error Resume Next。ヘッダーでは<strong>キーワードセル</strong>（値セルではない）のフォントを継承する</li>
+    <li><strong>CopyShapesKeepLayout</strong>: <code>mPageCount &lt; oldP</code> の間 ForceAddPage（旧 P 枚目 ↔ 新 P ブロックを対応させる）。msoComment はスキップ。写真判定 ＝ msoPicture(13) or msoLinkedPicture(11)。Copy→Paste それぞれ失敗なら件数カウントしログ。貼付後 <code>top = 新ブロック先頭行の Top + 元 top</code>、<code>left = 元 left</code>。サイズは Paste のまま</li>
+    <li>ForceAddPage は mCurRow / mDataEndRow を新ページへ移すため、図形で先にページが増えると以降の文字列もそのページへ書かれる（文字列と図形の相互作用）</li>
+  </ul>
+</section>
+
+<!-- ============================================================ -->
+<section id="s6">
+  <h2><span class="num">6</span>設定値・マスタ値・ハードコードされた業務ルール</h2>
+  <p>マスタ（DB）参照は無く、全てコード内定数です。移植時は<strong>設定ファイル化しつつ既定値を同一</strong>にします。</p>
+
+  <h4>表A ヘッダー7項目（1枚目のみ転記）</h4>
+  <div class="tbl"><table>
+    <thead><tr><th>項目名</th><th>旧書式の検索語（| 区切り別名）</th><th>新書式の書込先</th><th>特記</th></tr></thead>
+    <tbody>
+      <tr><td>分類No</td><td class="mono">分類ＮＯ|分類Ｎ０|分類NO|分類N0|分類</td><td class="mono">B7</td><td>別名に「分類」単独を含む</td></tr>
+      <tr><td>区分</td><td class="mono">区分</td><td class="mono">D7</td><td></td></tr>
+      <tr><td>工程</td><td class="mono">工程</td><td class="mono">E7</td><td></td></tr>
+      <tr><td>作業名</td><td class="mono">作業名</td><td class="mono">F7</td><td></td></tr>
+      <tr><td>危険度レベル</td><td class="mono">危険度レベル</td><td class="mono">G7</td><td>原紙検証の対象外</td></tr>
+      <tr><td>制定</td><td class="mono">制定</td><td class="mono">J6</td><td>西暦変換</td></tr>
+      <tr><td>改定</td><td class="mono">改定|改訂</td><td class="mono">J7</td><td>西暦変換</td></tr>
+    </tbody>
+  </table></div>
+
+  <h4>表B 明細6ブロック（NO → B列）</h4>
+  <div class="tbl"><table>
+    <thead><tr><th>ブロック</th><th>検索語</th><th>新書式列</th><th>AB分担時</th></tr></thead>
+    <tbody>
+      <tr><td>作業手順</td><td class="mono">作業手順</td><td class="mono">C</td><td>C:D ＝ A担当、E ＝ B担当（その行だけ C:E の結合を解除）</td></tr>
+      <tr><td>急所</td><td class="mono">急所|成否</td><td class="mono">F</td><td></td></tr>
+      <tr><td>使用治工具</td><td class="mono">使用治工具</td><td class="mono">G</td><td></td></tr>
+      <tr><td>判定基準</td><td class="mono">判定基準</td><td class="mono">H</td><td></td></tr>
+      <tr><td>異常処置</td><td class="mono">異常処置</td><td class="mono">J</td><td></td></tr>
+      <tr><td>備考</td><td class="mono">備考</td><td class="mono">K</td><td></td></tr>
+    </tbody>
+  </table></div>
+
+  <h4>表C 定数一覧</h4>
+  <div class="tbl"><table>
+    <thead><tr><th>定数</th><th>値</th><th>意味</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">SHEET_TPL</td><td class="mono">"作業標準"</td><td>原紙シート名</td></tr>
+      <tr><td class="mono">SHEET_OUTPUT_BASE / SHEET_LOG_BASE</td><td class="mono">"転記結果" / "転記ログ"</td><td>出力シート名の基底（重複時 _2, _3…）</td></tr>
+      <tr><td class="mono">OLD_SHEET_PREFIX</td><td class="mono">""</td><td>対象シートの接頭辞（空＝全て）</td></tr>
+      <tr><td class="mono">OLD_SHEET_EXCLUDE</td><td class="mono">"改訂履歴|RA|危険源分析例|目次|表紙"</td><td>一致または前方一致で除外（「RA」で始まる名前はすべて除外）</td></tr>
+      <tr><td class="mono">TPL_P1_ROW_FROM/TO, TPL_P2_ROW_FROM/TO</td><td class="mono">1 / 29 / 30 / 52</td><td>原紙の1ページ目・2ページ目テンプレート行（29行・23行）</td></tr>
+      <tr><td class="mono">CLEAR_TEMPLATE_DATA</td><td class="mono">True</td><td>記入例（文字・図形）を消す</td></tr>
+      <tr><td class="mono">DATA_START/END_ROW_P1</td><td class="mono">11 / 27</td><td>1ページ目の明細領域（絶対行）</td></tr>
+      <tr><td class="mono">DATA_START/END_ROW_P2</td><td class="mono">4 / 22</td><td>2ページ目以降の明細領域（ブロック内相対行）</td></tr>
+      <tr><td class="mono">g_StepRowPitch</td><td class="mono">1〜7（既定2）</td><td>明細間の行送り。フォーム「空けなし」=1 … 「6行空け」=7</td></tr>
+      <tr><td class="mono">NO_COL_NEW</td><td class="mono">"B"</td><td>新書式のNO列</td></tr>
+      <tr><td class="mono">MAX_TRAILING_ROWS</td><td class="mono">10</td><td>最後のNO行から許容する行数</td></tr>
+      <tr><td class="mono">PHOTO_ROWS / PHOTO_COL_FROM / PHOTO_COL_TO</td><td class="mono">8 / "K" / "P"</td><td>旧 TRANSFER_MODE=2 用。<strong>現行コードでは未使用</strong></td></tr>
+      <tr><td class="mono">RESERVE_SLOT_ON_MISS</td><td class="mono">True</td><td>未検出・空欄をログに残す（行は消費しない）</td></tr>
+      <tr><td class="mono">EXTRA_LABEL_KEYWORDS</td><td class="mono">"課長|組長|作業長|危険度レベル|品証|制定|改定|改訂|区分|工程|作業名|分類|ＮＯ|NO"</td><td>値として採用しないラベル語</td></tr>
+      <tr><td class="mono">AB_NEW_COL_A_FROM/TO, AB_NEW_COL_B_FROM/TO</td><td class="mono">"C"/"D", "E"/"E"</td><td>AB分担の書込列</td></tr>
+      <tr><td class="mono">PAIR_SPAN（局所）</td><td class="mono">5</td><td>右連結一致で見る最大セル数</td></tr>
+      <tr><td class="mono">検索範囲（局所）</td><td class="mono">A1:Z100 / A1:B(lastRow) / A〜Z列</td><td>ヘッダー・ブロック見出し / NO検出 / 最終行算出</td></tr>
+      <tr><td class="mono">AB候補条件（局所）</td><td class="mono">長さ 3〜20</td><td>担当名の長さ</td></tr>
+      <tr><td class="mono">列ズレ閾値（局所）</td><td class="mono">cntPrev ≧ cntHeader×2 かつ cntPrev&gt;0</td><td>保守的判定</td></tr>
+      <tr><td class="mono">年号基準（局所）</td><td class="mono">平成/H=1988, 令和/R=2018, 昭和/S=1925, 年号なし→平成</td><td>西暦変換</td></tr>
+      <tr><td class="mono">西暦範囲（局所）</td><td class="mono">1900〜2100, 月1〜12, 日1〜31</td><td>範囲外は原文のまま</td></tr>
+      <tr><td class="mono">フォント（局所）</td><td class="mono">"Meiryo UI"</td><td>転記先の書体</td></tr>
+      <tr><td class="mono">PATH_説明書（汎用）</td><td class="mono">\\nlmfangyshrd\各課共有\0130_日軽稲沢\梱包課\AIM\【■】_参照用ファイル\説明書\</td><td>＋ 作業標準転記_説明書.html</td></tr>
+      <tr><td class="mono">書式番号（フォーム表示のみ）</td><td class="mono">Z512-R01</td><td>新書式の様式番号</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- ============================================================ -->
+<section id="s7">
+  <h2><span class="num">7</span>印刷・ラベル・帳票関連</h2>
+  <ul>
+    <li>直接の印刷命令（PrintOut / PageSetup）は<strong>無い</strong>。印刷体裁は原紙シートの設定を Worksheet.Copy で引き継ぐ</li>
+    <li>ページ追加時に <code>HPageBreaks.Add Before:=先頭行</code> で手動改ページを挿入（1ページ目29行、2ページ目以降23行）</li>
+    <li>原紙は転記後に <code>Protect</code>（書込禁止）、出力シートは <code>Unprotect</code></li>
+    <li>ラベル印刷・バーコード等は無し。帳票＝新書式 Z512-R01 の Excel シートそのもの</li>
+    <li>新書式のレイアウト（原紙実測、コメントより）: 6行目ラベル / 7行目値 — B6:C6 分類ＮＯ、D6 区分、E6 工程、F6 作業名、G6:H6 危険度レベル、I6 制定（値 J6）、I7 改訂（値 J7）、8行目 B8 ＮＯ・C8 作業手順。明細行は C:E が結合（AB分担で解除するため）。結合・行高・印刷設定は §10 を参照</li>
+  </ul>
+  <div class="tbl"><table class="layout">
+    <thead><tr><th></th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th><th>G</th><th>H</th><th>I</th><th>J</th><th>K</th></tr></thead>
+    <tbody>
+      <tr><td>6</td><td class="hd" colspan="2">分類ＮＯ</td><td class="hd">区分</td><td class="hd">工程</td><td class="hd">作業名</td><td class="hd" colspan="2">危険度レベル</td><td class="hd">制定</td><td class="dat">J6 ← 制定(西暦)</td><td></td></tr>
+      <tr><td>7</td><td class="dat">B7 ← 分類No</td><td></td><td class="dat">D7 ← 区分</td><td class="dat">E7 ← 工程</td><td class="dat">F7 ← 作業名</td><td class="dat">G7 ← 危険度</td><td></td><td class="hd">改訂</td><td class="dat">J7 ← 改定(西暦)</td><td></td></tr>
+      <tr><td>8</td><td class="hd">ＮＯ</td><td class="hd" colspan="3">作業手順</td><td class="hd">急所</td><td class="hd">使用治工具</td><td class="hd" colspan="2">判定基準 (H:I)</td><td class="hd">異常処置</td><td class="hd">備考</td></tr>
+      <tr><td>11〜27</td><td class="dat">NO(A列値)</td><td class="dat" colspan="3">作業手順 (AB時 C:D / E)</td><td class="dat">急所</td><td class="dat">使用治工具</td><td class="dat" colspan="2">判定基準 (H:I)</td><td class="dat">異常処置</td><td class="dat">備考</td></tr>
+    </tbody>
+  </table></div>
+  <p class="small">受領した原紙で確認済み。I 列は判定基準の結合（H:I）の一部。見出しは8〜10行目（F10「（成否、安全、やり易く）」、K10:P10「備考（規格、法、図）」）。</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="s8">
+  <h2><span class="num">8</span>エラー処理の実態</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>箇所</th><th>方式</th><th>挙動</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">Main_Transfer</td><td>On Error GoTo ErrHandler</td><td>Err 番号・内容を先に退避 → DebugLog → MsgBox（番号・内容・DebugLog 参照）→ Finalize（旧ブックを保存せず閉じる、画面更新復帰、CloseDebugLog）。出力シート・ログシートは<strong>途中状態のまま残る</strong></td></tr>
+      <tr><td class="mono">frmMode.btnRun_Click</td><td>入力検証</td><td>対象未選択で MsgBox 警告、中断</td></tr>
+      <tr><td class="mono">ValidateTemplate</td><td>Resume Next（シート取得のみ）</td><td>原紙不在・ラベル欠落は False → MsgBox vbCritical、転記しない</td></tr>
+      <tr><td class="mono">FindKeywordNormalized</td><td>Resume Next（右連結 Offset ループ）</td><td>範囲外 Offset を無視</td></tr>
+      <tr><td class="mono">ApplySourceFont</td><td>Resume Next（全体）</td><td>書式取得・適用失敗は転記を止めない</td></tr>
+      <tr><td class="mono">CopyShapesKeepLayout</td><td>Shape 単位で Resume Next</td><td>Copy / Paste 失敗を件数化し、ログ「コピー失敗のためスキップ」「貼付失敗のためスキップ」</td></tr>
+      <tr><td class="mono">OpenManual</td><td>Dir 事前確認 ＋ ErrHandler</td><td>フォルダ到達不能で警告、FollowHyperlink 失敗で MsgBox</td></tr>
+      <tr><td class="mono">DeleteTransferredSheets</td><td>無し（確認ダイアログのみ）</td><td>削除後に可視シートが0になる場合は原紙を可視化してから削除</td></tr>
+      <tr><td class="mono">WriteLog / InitLogSheet / EnsureSpace</td><td>無し</td><td>失敗すれば Main_Transfer の ErrHandler へ</td></tr>
+    </tbody>
+  </table></div>
+  <p>データ品質上の例外（未検出・空欄・NO 無し・図形コピー失敗）は<strong>エラーにせずログに残して続行</strong>する設計です。Web 版でもこの区別（致命エラーで中断 vs ログに残して続行）をそのまま保ちます。</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="s9">
+  <h2><span class="num">9</span>そのまま残すべき VBA の癖（勝手に直さない）</h2>
+  <p>バグに見えても業務結果に影響するため、移植では<strong>同じ挙動を再現</strong>し、変えるかどうかは別途判断をいただきます（§11 と対応）。</p>
+  <ol>
+    <li>年号なしの年は<strong>全て平成</strong>（「6年4月1日」→1994年。令和6年ではない）</li>
+    <li>「日」が無い日付は <strong>1日</strong> を補う（「H19年9月」→「2007年9月1日」）</li>
+    <li>暦の妥当性を見ない（「H19年2月31日」→「2007年2月31日」）</li>
+    <li>「年」を含まず <code>IsDate</code> が真の値は <code>CDate</code> 任せ（「9/18」→ 実行年の 9月18日。「30年6月17日」の誤変換を避けるため「年」有りは必ず和暦解析へ）</li>
+    <li>H/R/S 以外の年号（大正・明治）やピリオド区切り（「H19.9.18」）は<strong>変換せず原文</strong></li>
+    <li>ヘッダー値のフォントは<strong>キーワードセル</strong>から継承（値セルではない）</li>
+    <li>NO 検出は A・B 列の正の整数すべて。同一行で A・B 両方数値なら明細が<strong>重複</strong>。A/B 列に数値のヘッダー値があれば明細として拾う</li>
+    <li>新書式の NO に書くのは<strong>常に旧 A 列</strong>の値（B 列で検出した場合でも）</li>
+    <li>AB 分担で A・B とも空でも <code>wroteAny=True</code> → NO を書きカーソルを進める</li>
+    <li>作業手順ブロックが空のときはログを残さない（他ブロックは「データ空欄のためスキップ」）</li>
+    <li>明細で何も書けなかったときはカーソルも NO も進めない（その明細は無言で消える。ブロック別のスキップログのみ）</li>
+    <li>「分類」単独・「NO」2文字がラベル語なので、「NO.5 ライン」のような値はラベル扱いで採用されない</li>
+    <li>シート除外は前方一致（「RA」で始まるシートは全て除外）</li>
+    <li>同じページ番号のシートが複数あると選択ソートの入れ替えで順序が変わりうる（安定ソートではない）</li>
+    <li>写真・図は旧 P 枚目 → 新 P ブロックへ元座標で貼る。文字列は詰めて配置されるため、写真と文字の行はずれる（フォームの注記どおり「手直し前提」）</li>
+    <li>ForceAddPage がカーソルを新ページへ移すため、図形で増えたページに以降の文字列が書かれる</li>
+    <li>結合セルは左上が範囲内なら属する（B担当欄だけ完全包含）。複数明細行をまたぐ結合は最初の明細に全文が付く</li>
+    <li>出力は保存されない（利用者が手動保存）。再実行のたびに 転記結果_2, _3 と増える</li>
+  </ol>
+</section>
+
+<!-- ============================================================ -->
+<section id="sreal">
+  <h2><span class="num">10</span>実データ照合（新書式の原紙と旧書式4冊）</h2>
+  <div class="callout">
+    <p><strong>やったこと:</strong> 受け取った新書式（原紙「作業標準」）と旧書式4冊（7-1-2 / 7-3-1-1 / 11-3-1 / 14-5、すべて .xls）を読み、VBA の文字列転記を手順どおりになぞる試算で「VBA ならこう出力するはず」という予測を作りました。条件は既定値（文字列のみ・1行空け）です。</p>
+    <p><strong>結果:</strong> いただいた VBA 実出力4冊（転記結果・転記ログ）とセル単位で突き合わせ、<strong>全項目一致</strong>しました。予測は「VBA と同じ結果」の基準として確定です。</p>
+  </div>
+  <h3>VBA 実出力との照合結果</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>分類No</th><th>転記されたセル</th><th>値</th><th>書体（Meiryo UI・太字・色）</th><th>結合・結合解除</th><th>転記ログ（処理日時を除く5列）</th><th>新書式ページ</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">7-3-1-1</td><td class="c">44</td><td><span class="pill ok">全一致</span></td><td><span class="pill ok">全一致</span></td><td><span class="pill ok">全一致</span></td><td><span class="pill ok">98行 全一致</span></td><td class="c">2</td></tr>
+      <tr><td class="mono">7-1-2</td><td class="c">84</td><td><span class="pill ok">全一致</span></td><td><span class="pill ok">全一致</span></td><td><span class="pill ok">全一致</span>（AB分担 20行）</td><td><span class="pill ok">151行 全一致</span></td><td class="c">3</td></tr>
+      <tr><td class="mono">11-3-1</td><td class="c">116</td><td><span class="pill ok">全一致</span></td><td><span class="pill ok">全一致</span></td><td><span class="pill ok">全一致</span>（AB分担 25行）</td><td><span class="pill ok">163行 全一致</span></td><td class="c">3</td></tr>
+      <tr><td class="mono">14-5</td><td class="c">35</td><td><span class="pill ok">全一致</span></td><td><span class="pill ok">全一致</span></td><td><span class="pill ok">全一致</span></td><td><span class="pill ok">68行 全一致</span></td><td class="c">2</td></tr>
+    </tbody>
+  </table></div>
+  <p>照合の途中で、実出力から次の4つの挙動が分かり、試算に取り込みました。どれも VBA と同じ結果を出すために Python 側で再現が必要なものです。</p>
+  <div class="tbl"><table>
+    <thead><tr><th>ID</th><th>実出力で分かった挙動</th><th>理由</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">R11</td><td><strong>転記ログの「(システム) n枚目を自動追加」行が残らない。</strong>次のログ行に上書きされる</td><td>WriteLog は A 列の最終行の次に書く。システム行は A 列（旧書式ページ）を空にするため、次の行が同じ行に書かれる。VBA の不具合</td></tr>
+      <tr><td class="mono">R12</td><td>数字だけの値は数値として入る（7-3-1-1 の危険度レベル「3」、NO）。「7-1-2」「1998年3月3日」は文字のまま</td><td>Range.Value に文字列を入れたときの Excel の変換。B7 は原紙で文字列書式</td></tr>
+      <tr><td class="mono">R13</td><td>セル内で一部だけ色が違う文字の転記先は、原紙の色のまま（14-5 の G7「急」が赤）</td><td>Font.Color が Null を返すので VBA は色を変えない。原紙の G7 は赤</td></tr>
+      <tr><td class="mono">R14</td><td>値の無い書式だけのセルの太字・色も引き継ぐ（11-3-1 の G27 が赤太字）</td><td>ApplySourceFont は範囲の左上セルの書式を見る。左上が空でも書式はある</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>新書式の原紙で分かったこと</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>項目</th><th>原紙の実物</th><th>VBA との関係</th></tr></thead>
+    <tbody>
+      <tr><td>シート名・ラベル</td><td>「作業標準」。B6 分類ＮＯ、D6 区分、E6 工程、F6 作業名、G6:H6 危険度レベル、I6 制定、I7 改訂、B8 ＮＯ、C8 作業手順</td><td><span class="pill ok">一致</span> 原紙検証の7か所はすべて通る</td></tr>
+      <tr><td>ページ構成</td><td>1〜29行＝1ページ目、30〜52行＝2ページ目、<strong>53〜75行＝3ページ目</strong>（ページ番号「3」入り）</td><td><span class="pill warn">注意</span> VBA は30行目以降を消し、3ページ目以降も2ページ目（30〜52行）を複製する。53〜75行の3ページ目ひな形は使われない</td></tr>
+      <tr><td>明細の行</td><td>1ページ目 11〜27行、2ページ目 33〜51行（31〜32行が見出し）</td><td><span class="pill ok">一致</span> DATA_START/END の定数どおり</td></tr>
+      <tr><td>列の割り当て</td><td>NO＝B、作業手順＝C:E（結合）、急所＝F、使用治工具＝G、判定基準＝H:I（結合）、異常処置＝J、備考＝K（見出しは K10:P10）</td><td><span class="pill ok">一致</span> 不明だった I 列は判定基準の結合の一部</td></tr>
+      <tr><td>結合の不揃い</td><td>11行目だけ C:E が結合されていない。H:I は20〜23行・38行・45行が未結合。備考 K は明細行で L:P と結合されていない（K 列は幅 7.6）</td><td><span class="pill warn">原紙側の癖</span> 1件目の作業手順は C 列だけに入り、備考は狭い K 列に入る</td></tr>
+      <tr><td>ページ番号</td><td>1ページ目 M2「全 」、2ページ目 M30「全 2ページ中2」（固定文字）</td><td><span class="pill warn">注意</span> VBA は書き換えないため、3ページ目以降も「2ページ中2」と表示される</td></tr>
+      <tr><td>印刷設定</td><td>A4 横・幅1ページに合わせる（縦は自動）・手動改ページは29行と52行の後・印刷範囲 B1:Q75</td><td><span class="pill ng">確定</span> 実出力4冊とも印刷範囲が B1:Q29。2ページ目以降は印刷プレビューに出ない（ご確認どおり）</td></tr>
+      <tr><td>書体</td><td>原紙は ＭＳ Ｐゴシック</td><td>転記したセルだけ Meiryo UI になる（VBA の仕様どおり）</td></tr>
+      <tr><td>「＋安全注意事項」欄</td><td>C28 / C52 / C75 に見出しあり</td><td><span class="pill warn">要確認</span> VBA は何も書かない。旧書式の同じ欄の中身は後述の混入問題で最後の明細に入る</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>旧書式4冊の形</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>分類No</th><th>対象ページ</th><th>除外されるシート</th><th>ヘッダーの形</th><th>明細の形</th><th>写真・図</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">7-3-1-1</td><td>作業標準１・作業標準２（2枚目は空）</td><td>RA</td><td>分類Noと値が同じセル、危険度レベルが作業名の値に同居、制定・改定は H 年号</td><td>急所が「急」「所」の2セル分割。1人作業。NO 15件</td><td>1枚目に写真13・図形多数</td></tr>
+      <tr><td class="mono">7-1-2</td><td>作業標準１・２・3</td><td>なし</td><td>分類Noと値が同じセル、改定は「年　月　日」の未記入</td><td><strong>2名分担</strong>（Ａオペレーター／フォークマン）。3枚目は NO 15〜18 だけが残った空ページ</td><td>1枚目に写真8、2枚目に写真5</td></tr>
+      <tr><td class="mono">11-3-1</td><td>作業標準・作業標準(2)</td><td>RA1・RA2・RA3・RA1改訂・RA1改訂 (2)</td><td>分類Noの値が右下（B3）、区分・工程は真下、作業名は見出しと同じセル、日付は年号なし（10年・３０年）</td><td><strong>2名分担</strong>（A クレーンマン／B 梱包者）。2枚目は急所の見出しが本文より1列右</td><td>1枚目に写真13、2枚目に写真10</td></tr>
+      <tr><td class="mono">14-5</td><td>1・2・<strong>検査要領</strong></td><td>改訂履歴・RA・危険源分析例</td><td>制定・改定が日付型セル、判定基準と異常処置の列順が逆</td><td>1人作業。NO 10件</td><td>1枚目に写真10、検査要領は<strong>セルが空で写真5・文字枠4だけ</strong></td></tr>
+    </tbody>
+  </table></div>
+  <p class="small">写真・図の数は xls 内部の図形記録から数えた値です。3冊（7-3-1-1・7-1-2・14-5）の X〜AB 列 27〜44 行付近に同じ位置の小さな図形群があり、旧原紙から引き継がれたものと見られます。「図」を選ぶとこれらも複製されます（VBA は非表示の図形も区別しない）。</p>
+
+  <h3>VBA の挙動として予測される要確認点</h3>
+  <p>R1〜R10 は<strong>VBA 実出力でもそのとおりに出ていることを確認済み</strong>です。直すかどうかは業務判断なので、移植では既定で<strong>このまま再現</strong>し、§17 で判断をいただきます。</p>
+  <div class="tbl"><table>
+    <thead><tr><th>ID</th><th>内容</th><th>出る場所</th><th>原因（VBA の手順）</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">R1</td><td><strong>旧書式の末尾「＋ 安全注意事項」が最後の明細の作業手順に混ざる</strong>。7-3-1-1 では関連標準「Ｎ０ 7-4-1 自動搬送、VC貼り作業」も作業手順に、「NO 7-3-2-1 ＶＣフイルムセット作業」が急所に入る</td><td>4冊すべて、計6ページ</td><td>最後の NO は「NO 行＋9行」まで読む。末尾欄（38〜40行）がその範囲に入る</td></tr>
+      <tr><td class="mono">R2</td><td><strong>7-1-2 の3枚目で NO 番号「15」〜「18」がそのまま作業手順として転記され、新書式3ページ目に4行増える</strong></td><td>7-1-2 作業標準3</td><td>列ズレ補正が「B 列 2件、A 列 5件（ＮＯ見出し＋番号4つ）」を見て作業手順を A 列まで広げる。空ページで閾値（2倍）を満たしてしまう</td></tr>
+      <tr><td class="mono">R3</td><td><strong>14-5 の危険度レベルに「急」が入る</strong></td><td>14-5 新書式 G7</td><td>「危険度レベル」は作業名セル（G2:L3）の中にある。右隣は「制定」でラベル扱い、次の候補の真下 G4 が急所見出しの「急」で、ラベル語の一覧に「急」単独が無いため採用される</td></tr>
+      <tr><td class="mono">R4</td><td>7-3-1-1 の危険度レベルは明細7の赤字「危険度レベル3」（D20）から「3」を取る。ヘッダーの「危険度レベル3」は作業名の値に残る</td><td>7-3-1-1 新書式 G7・F7</td><td>複数ヒット時は最も左の列を採用する規則で、D 列が G 列より優先される</td></tr>
+      <tr><td class="mono">R5</td><td>11-3-1 の作業名は見出しセル内の「ぺットバンド締め作業」になる。<span class="pill ok">正しい</span>（ご回答どおり）。「（リスクレベル３）」は危険度レベルとして拾われない</td><td>11-3-1 新書式 F7・G7</td><td>同一セル切出しの段で値が見つかるため、右下の候補を見ない。検索語に「リスクレベル」が無い</td></tr>
+      <tr><td class="mono">R6</td><td>最初の NO 行より上にある注記が転記されない。14-5 の太字「産業用ロボット有資格者である事」「ロット登録作業、梱包段取り完了後」「運転中は安全柵内、動作領域内に入らない事」、11-3-1 の赤太字「全ての項目に於いて…報連相を実施する事。」</td><td>14-5 1枚目、11-3-1 1枚目</td><td>明細は NO 行から始まる。結合セルは左上が範囲内のときだけ拾う</td></tr>
+      <tr><td class="mono">R7</td><td>年号なしの日付は平成で正しく変換される。11-3-1「10年 6月 20日」→1998年6月20日、「３０年 ６月 １7日」→2018年6月17日。コメントの規則（12以下は令和）なら 2028年 になり誤り</td><td>11-3-1 J6・J7</td><td>Q06 は<strong>コードどおり（全て平成）が正しい</strong>ことを実データが裏付ける</td></tr>
+      <tr><td class="mono">R8</td><td>VBA の Trim は全角スペースも削る。11-3-1 の21セルで効く</td><td>11-3-1</td><td><span class="pill ok">実出力で確定</span></td></tr>
+      <tr><td class="mono">R9</td><td>14-5 の「検査要領」（写真だけのページ）は除外リストに無く3枚目として扱われる。「写真」を選ぶと新書式3ページ目が追加されて写真5枚が入る。文字列だけなら何も起きない</td><td>14-5</td><td>除外は「改訂履歴・RA・危険源分析例・目次・表紙」の前方一致だけ</td></tr>
+      <tr><td class="mono">R10</td><td>7-3-1-1 は1枚目だけで明細15件あり、10件目以降が新書式2ページ目へ送られる。写真は旧1枚目→新1ページ目の元の座標に貼られるため、文字と写真の行が合わない</td><td>7-3-1-1、11-3-1、7-1-2</td><td>フォーム注記どおり「手直し前提」の設計</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>転記結果（文字列のみ・1行空け）── Python の試算と VBA 実出力が一致した内容</h3>
+  <p class="small">黄色のセルは R1 の末尾欄混入、赤のセルは R2 の列ズレ補正による誤転記です。「新行」は新書式シートの行番号で、33行目以降は2ページ目、56行目以降は3ページ目です。</p>
+<h3>7-3-1-1　入側搬送機セット（LVC）</h3>
+<p class="small">対象ページと順序: 作業標準１（「全　１　　ページ中　1」） → 作業標準２（「全 　ページ中　」に番号なし→ブック順）。新書式 2 ページ。</p>
+<div class="tbl"><table><thead><tr><th>ヘッダー項目</th><th>新書式</th><th>旧書式の見出し</th><th>値の取り方</th><th>旧書式の値</th><th>新書式に書く値（予測）</th></tr></thead><tbody>
+<tr><td>分類No</td><td class="mono">B7</td><td class="mono">A2(単セル)</td><td>同一セル A2</td><td>7-3-1-1</td><td>7-3-1-1</td></tr>
+<tr class="muted-row"><td>区分</td><td class="mono">D7</td><td class="mono">D2</td><td></td><td></td><td><span class="small">（キーワードは有るがデータ空欄）</span></td></tr>
+<tr class="muted-row"><td>工程</td><td class="mono">E7</td><td class="mono">E2</td><td></td><td></td><td><span class="small">（キーワードは有るがデータ空欄）</span></td></tr>
+<tr><td>作業名</td><td class="mono">F7</td><td class="mono">F2(単セル)</td><td>右隣 G2</td><td>入側搬送機セット　危険度レベル3</td><td>入側搬送機セット　危険度レベル3</td></tr>
+<tr><td>危険度レベル</td><td class="mono">G7</td><td class="mono">D20(単セル)</td><td>同一セル D20</td><td>3</td><td><span class="pill warn">別の行から</span> 3</td></tr>
+<tr><td>制定</td><td class="mono">J6</td><td class="mono">M2(単セル)</td><td>右隣 N2</td><td>H10年3月 3日</td><td>1998年3月3日<br/><span class="small">和暦</span></td></tr>
+<tr><td>改定</td><td class="mono">J7</td><td class="mono">M3(単セル)</td><td>右隣 N3</td><td>H23年8月18日</td><td>2011年8月18日<br/><span class="small">和暦</span></td></tr>
+</tbody></table></div>
+<h4>旧 1枚目［作業標準１］</h4><p class="small">ブロックの列: 作業手順 B〜E, 急所 F〜I, 使用治工具 J〜K, 判定基準 L〜M, 異常処置 N〜P, 備考 Q〜Y</p>
+<div class="tbl"><table class="pred"><thead><tr><th>新行</th><th>NO<br/>(B)</th><th>旧行</th><th>作業手順 (C:E)<br/>AB時 A=C:D / B=E</th><th>急所 (F)</th><th>使用治工具 (G)</th><th>判定基準 (H)</th><th>異常処置 (J)</th><th>備考 (K)</th></tr></thead><tbody>
+<tr><td class="mono c">11</td><td class="mono c">1</td><td class="mono c">6-7</td><td class="">設備の始業前点検を行い、安全装置が確実に機能するか確認する</td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">13</td><td class="mono c">2</td><td class="mono c">8-9</td><td class="">搬送機をペンダントスイッチで入側コンベアーより北へ移動させる<br/>写真１</td><td class="">進行方向の確認</td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">15</td><td class="mono c">3</td><td class="mono c">10-11</td><td class="">製品台をバールで動かし仕掛製品と入側コンベアーの平行をだす<br/>写真２</td><td class="">スカを食わないよう溝に確実にかませる</td><td class="">バール</td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">17</td><td class="mono c">4</td><td class="mono c">12-13</td><td class="">入側コンベアーガイド広げる<br/>写真３</td><td class="">エアーロックボタンを押し開閉ハンドルを左に回して製品巾よりプラス200mm広げる<br/>安全マットが足元にあること</td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">19</td><td class="mono c">5</td><td class="mono c">14-15</td><td class="">切り粉取りブラシロールの切り替えスイッチを連動にする</td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">21</td><td class="mono c">6</td><td class="mono c">16-19</td><td class="">操作盤スイッチのセットをする<br/>写真４<br/>※単重40kg以下薄板　、　41～370kg厚板</td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">23</td><td class="mono c">7</td><td class="mono c">20-22</td><td class="">自動スタートスイッチを押す<br/>危険度レベル3</td><td class="">製品とコンベアー間に人、物が無い事を確認する</td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">25</td><td class="mono c">8</td><td class="mono c">23-23</td><td class="">ペンダントスイッチで搬送機の中心と仕掛製品の中心を合せる</td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">27</td><td class="mono c">9</td><td class="mono c">24-24</td><td class="">搬送機パットを製品丈-20mmに合せる<br/>図１</td><td class="">スライドロックボタンを押しながら移動させる</td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">33</td><td class="mono c">10</td><td class="mono c">25-25</td><td class="">搬送機パットを製品巾-20mmに合せる<br/>図１</td><td class="">ロックハンドルを緩めて移動後確実に閉める</td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">35</td><td class="mono c">11</td><td class="mono c">26-29</td><td class="">自動スタートスイッチを押す<br/>危険度レベル3</td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">37</td><td class="mono c">12</td><td class="mono c">30-31</td><td class="">製品をペンダントスイッチでコンベアーガイドの中心に合せる</td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">39</td><td class="mono c">13</td><td class="mono c">32-33</td><td class="">製品をコンベアーガイドで挟む<br/>危険度レベル3<br/>写真５</td><td class="">センター、平行のズレが無い事<br/>安全マットが足元にあること</td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">41</td><td class="mono c">14</td><td class="mono c">34-37</td><td class="">自動スタートスイッチを押す<br/>写真６</td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">43</td><td class="mono c">15</td><td class="mono c">38-40</td><td class="warn">入側手動スイッチを押し搬送機、入側コンベアーを停止させる<br/>写真４<br/>＋　安全注意事項<br/>Ｎ０　7-4-1　自動搬送、VC貼り作業</td><td class="">NO　7-3-2-1　ＶＣフイルムセット作業</td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+</tbody></table></div>
+<h4>旧 2枚目［作業標準２］</h4><p class="small">ブロックの列: 作業手順 B〜H, 急所 I〜K, 使用治工具 L〜M, 判定基準 N〜N, 異常処置 N〜P, 備考 Q〜AA</p>
+<p class="small">NO 行が無いため明細なし（ログ「NO列が検出できず明細スキャンをスキップ」）。</p>
+<h3>7-1-2　押し加工品段替え作業（LVC・2名分担）</h3>
+<p class="small">対象ページと順序: 作業標準１（「全　 2ページ中１　」） → 作業標準２（「全 ２ページ中２　」） → 作業標準3（「全 ページ中」に番号なし→ブック順）。新書式 3 ページ。</p>
+<div class="tbl"><table><thead><tr><th>ヘッダー項目</th><th>新書式</th><th>旧書式の見出し</th><th>値の取り方</th><th>旧書式の値</th><th>新書式に書く値（予測）</th></tr></thead><tbody>
+<tr><td>分類No</td><td class="mono">B7</td><td class="mono">A2(単セル)</td><td>同一セル A2</td><td>7-1-2</td><td>7-1-2</td></tr>
+<tr class="muted-row"><td>区分</td><td class="mono">D7</td><td class="mono">D2</td><td></td><td></td><td><span class="small">（キーワードは有るがデータ空欄）</span></td></tr>
+<tr class="muted-row"><td>工程</td><td class="mono">E7</td><td class="mono">E2</td><td></td><td></td><td><span class="small">（キーワードは有るがデータ空欄）</span></td></tr>
+<tr><td>作業名</td><td class="mono">F7</td><td class="mono">F2(単セル)</td><td>右隣 G2</td><td>押し加工品段替え作業</td><td>押し加工品段替え作業</td></tr>
+<tr class="muted-row"><td>危険度レベル</td><td class="mono">G7</td><td class="mono">未検出</td><td></td><td></td><td><span class="small">（未検出のためスキップ）</span></td></tr>
+<tr><td>制定</td><td class="mono">J6</td><td class="mono">M2(単セル)</td><td>右隣 N2</td><td>H19年 9月 18日</td><td>2007年9月18日<br/><span class="small">和暦</span></td></tr>
+<tr class="muted-row"><td>改定</td><td class="mono">J7</td><td class="mono">M3</td><td></td><td></td><td><span class="small">（キーワードは有るがデータ空欄）</span></td></tr>
+</tbody></table></div>
+<h4>旧 1枚目［作業標準１］</h4><p class="small">ブロックの列: 作業手順 B〜E, 急所 F〜I, 使用治工具 J〜K, 判定基準 L〜M, 異常処置 N〜P, 備考 Q〜Y　AB分担: A＝Ａオペレーター（B列）／B＝フォークマン（D列）</p>
+<div class="tbl"><table class="pred"><thead><tr><th>新行</th><th>NO<br/>(B)</th><th>旧行</th><th>作業手順 (C:E)<br/>AB時 A=C:D / B=E</th><th>急所 (F)</th><th>使用治工具 (G)</th><th>判定基準 (H)</th><th>異常処置 (J)</th><th>備考 (K)</th></tr></thead><tbody>
+<tr><td class="mono c">11</td><td class="mono c">1</td><td class="mono c">6-7</td><td class=""><div class="ab"><b>A</b> 着工順看板を見て次作業を確認する</div></td><td class=""></td><td class="">着工順看板</td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">13</td><td class="mono c">2</td><td class="mono c">8-11</td><td class=""><div class="ab"><b>A</b> 入側搬送機をペンダントスイッチで製品置台より北へ移動させる</div></td><td class="">コンベアーガイドに接触しない様に最上部に上げる</td><td class="">ペンダントスイッチ<br/>写真１</td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">15</td><td class="mono c">3</td><td class="mono c">12-15</td><td class=""><div class="ab"><b>A</b> 製品置台をバールで動かし入側コンベアーとの平行をだす<br/>写真２</div><div class="ab"><b>B</b> フォークリフトを用意する</div></td><td class="">スカを食わないように溝にバールを確実にかます</td><td class="">バール</td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">17</td><td class="mono c">4</td><td class="mono c">16-19</td><td class=""><div class="ab"><b>A</b> 待機</div><div class="ab"><b>B</b> フォークリフトで仕掛品を運搬する</div></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">19</td><td class="mono c">5</td><td class="mono c">20-21</td><td class=""><div class="ab"><b>A</b> 製品置台東で誘導する</div><div class="ab"><b>B</b> 製品置台に製品を乗せる</div></td><td class="">置台のサイズ別ラインに従い平行に置く<br/>頭上の搬送機フレームにマストが当らない様に注意する事</td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">21</td><td class="mono c">6</td><td class="mono c">22-23</td><td class=""><div class="ab"><b>A</b> 押し加工パレットにスペーサーを<br/>5ヶ所乗せる<br/>写真３</div><div class="ab"><b>B</b> 待機</div></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">23</td><td class="mono c">7</td><td class="mono c">24-27</td><td class=""><div class="ab"><b>A</b> 入側手動スイッチと厚板スイッチを押す</div><div class="ab"><b>B</b> 押し加工パレット上蓋を取り後進する</div></td><td class="">製品と押し加工パレットの接触に注意<br/>左右の進行フォークに注意</td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">25</td><td class="mono c">8</td><td class="mono c">28-31</td><td class=""><div class="ab"><b>A</b> ペンダントスイッチで搬送機を製品置台まで移動させる</div><div class="ab"><b>B</b> 製品置台の南で待機</div></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">27</td><td class="mono c">9</td><td class="mono c">32-35</td><td class=""><div class="ab"><b>A</b> ペンダントスイッチで入側搬送機と敷板の中心を合せる<br/>写真４</div><div class="ab"><b>B</b> 待機</div></td><td class=""></td><td class="">ペンダントスイッチ</td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">33</td><td class="mono c">10</td><td class="mono c">36-40</td><td class="warn"><div class="ab"><b>A</b> 搬送機パットを敷板丈に合せる<br/>搬送機パットを敷板巾に合せる<br/>＋　安全注意事項</div><div class="ab"><b>B</b> 待機</div></td><td class="">スライドロックボタンを押しながら移動させる<br/>ロックハンドルを緩めて移動後確実に閉める</td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+</tbody></table></div>
+<h4>旧 2枚目［作業標準２］</h4><p class="small">ブロックの列: 作業手順 B〜H, 急所 I〜K, 使用治工具 L〜M, 判定基準 N〜N, 異常処置 O〜P, 備考 Q〜AA　AB分担: A＝Aオペレーター（B列）／B＝フォークマン（D列）</p>
+<div class="tbl"><table class="pred"><thead><tr><th>新行</th><th>NO<br/>(B)</th><th>旧行</th><th>作業手順 (C:E)<br/>AB時 A=C:D / B=E</th><th>急所 (F)</th><th>使用治工具 (G)</th><th>判定基準 (H)</th><th>異常処置 (J)</th><th>備考 (K)</th></tr></thead><tbody>
+<tr><td class="mono c">35</td><td class="mono c">11</td><td class="mono c">4-7</td><td class=""><div class="ab"><b>A</b> 入側下降スイッチを押し敷板まで搬送機を降ろす</div><div class="ab"><b>B</b> 待機</div></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">37</td><td class="mono c">12</td><td class="mono c">8-9</td><td class=""><div class="ab"><b>A</b> 入側板吸着スイッチを押す</div><div class="ab"><b>B</b> 待機</div></td><td class="">真空圧275以上の事</td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">39</td><td class="mono c">13</td><td class="mono c">10-11</td><td class=""><div class="ab"><b>A</b> 入側上昇スイッチを押し最上部まで<br/>上昇させる</div><div class="ab"><b>B</b> 待機</div></td><td class="">搬送機は敷板を吸着して上昇する</td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">41</td><td class="mono c">14</td><td class="mono c">12-15</td><td class=""><div class="ab"><b>A</b> 製品置台東で誘導する</div><div class="ab"><b>B</b> 前進し押し加工パレットを製品置台まで移動する<br/>写真５</div></td><td class="">製品と押し加工パレットの接触に注意<br/>搬送機とフォークの接触に注意<br/>タイヤと製品置台の接触に注意</td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">43</td><td class="mono c">15</td><td class="mono c">16-19</td><td class=""><div class="ab"><b>A</b> 入側下降スイッチを押し、敷板を押し加工パレットの上に降ろす</div><div class="ab"><b>B</b> 待機</div></td><td class="">押し加工パレットからはみ出さない様に</td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">45</td><td class="mono c">16</td><td class="mono c">20-23</td><td class=""><div class="ab"><b>A</b> 入側板開放スイッチを押す</div><div class="ab"><b>B</b> 待機</div></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">47</td><td class="mono c">17</td><td class="mono c">24-27</td><td class=""><div class="ab"><b>A</b> 入側上昇スイッチを押し最上部まで上昇させる</div><div class="ab"><b>B</b> 待機</div></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">49</td><td class="mono c">18</td><td class="mono c">28-31</td><td class=""><div class="ab"><b>A</b> ペンダントスイッチで入側搬送機をコンベアー上まで移動する<br/>写真６</div><div class="ab"><b>B</b> 後進する</div></td><td class="">製品と押し加工パレットの接触に注意<br/>左右の進行フォークに注意</td><td class="">ペンダントスイッチ</td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">51</td><td class="mono c">19</td><td class="mono c">32-35</td><td class=""><div class="ab"><b>B</b> 梱包パレットを製品南に段取りする</div></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">56</td><td class="mono c">20</td><td class="mono c">36-38</td><td class="warn"><div class="ab"><b>A</b> ＋　安全注意事項</div><div class="ab"><b>B</b> 所定の位置まで押し加工パレットを運搬する</div></td><td class="">作業標準書「7-7-1」参照</td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+</tbody></table></div>
+<h4>旧 3枚目［作業標準3］</h4><p class="small">ブロックの列: 作業手順 A〜H, 急所 I〜K, 使用治工具 L〜M, 判定基準 N〜N, 異常処置 O〜P, 備考 Q〜AA<br/><span class="pill ng">列ズレ補正</span> 作業手順: 見出し列B(2件)より手前A(5件)が濃い→範囲拡張</p>
+<div class="tbl"><table class="pred"><thead><tr><th>新行</th><th>NO<br/>(B)</th><th>旧行</th><th>作業手順 (C:E)<br/>AB時 A=C:D / B=E</th><th>急所 (F)</th><th>使用治工具 (G)</th><th>判定基準 (H)</th><th>異常処置 (J)</th><th>備考 (K)</th></tr></thead><tbody>
+<tr><td class="mono c">58</td><td class="mono c">15</td><td class="mono c">4-5</td><td class="ng">15</td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">60</td><td class="mono c">16</td><td class="mono c">6-15</td><td class="ng">16</td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">62</td><td class="mono c">17</td><td class="mono c">16-17</td><td class="ng">17</td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">64</td><td class="mono c">18</td><td class="mono c">18-27</td><td class="ng">18</td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+</tbody></table></div>
+<h3>11-3-1　コイル トング作業（2名分担）</h3>
+<p class="small">対象ページと順序: 作業標準（「全　　　　2ページ中１」） → 作業標準(2)（「全　　　２ページ中２」）。新書式 3 ページ。</p>
+<div class="tbl"><table><thead><tr><th>ヘッダー項目</th><th>新書式</th><th>旧書式の見出し</th><th>値の取り方</th><th>旧書式の値</th><th>新書式に書く値（予測）</th></tr></thead><tbody>
+<tr><td>分類No</td><td class="mono">B7</td><td class="mono">A2(単セル)</td><td>右下 B3</td><td>１１－３－１</td><td>１１－３－１</td></tr>
+<tr><td>区分</td><td class="mono">D7</td><td class="mono">D2(単セル)</td><td>真下 D3</td><td>コイル</td><td>コイル</td></tr>
+<tr><td>工程</td><td class="mono">E7</td><td class="mono">E2(単セル)</td><td>真下 E3</td><td>コイル梱包</td><td>コイル梱包</td></tr>
+<tr><td>作業名</td><td class="mono">F7</td><td class="mono">F2(単セル)</td><td>同一セル F2</td><td>ぺットバンド締め作業</td><td><span class="pill warn">要確認</span> ぺットバンド締め作業</td></tr>
+<tr class="muted-row"><td>危険度レベル</td><td class="mono">G7</td><td class="mono">未検出</td><td></td><td></td><td><span class="small">（未検出のためスキップ）</span></td></tr>
+<tr><td>制定</td><td class="mono">J6</td><td class="mono">M2(単セル)</td><td>右隣 N2</td><td>10年　6月 20日</td><td>1998年6月20日<br/><span class="small">年号なし→平成推定</span></td></tr>
+<tr><td>改定</td><td class="mono">J7</td><td class="mono">M3(単セル)</td><td>右隣 N3</td><td>３０年　６月　１7日</td><td>2018年6月17日<br/><span class="small">年号なし→平成推定</span></td></tr>
+</tbody></table></div>
+<h4>旧 1枚目［作業標準］</h4><p class="small">ブロックの列: 作業手順 B〜E, 急所 F〜I, 使用治工具 J〜K, 判定基準 L〜M, 異常処置 N〜P, 備考 Q〜W　AB分担: A＝A　クレーンマン（指揮者）（B列）／B＝B　梱包者　　（玉掛者）（D列）</p>
+<div class="tbl"><table class="pred"><thead><tr><th>新行</th><th>NO<br/>(B)</th><th>旧行</th><th>作業手順 (C:E)<br/>AB時 A=C:D / B=E</th><th>急所 (F)</th><th>使用治工具 (G)</th><th>判定基準 (H)</th><th>異常処置 (J)</th><th>備考 (K)</th></tr></thead><tbody>
+<tr><td class="mono c">11</td><td class="mono c">1</td><td class="mono c">6-9</td><td class=""><div class="ab"><b>A</b> 使用するトングの製品サイズを<br/>確認して選択する（有資格者の事）</div><div class="ab"><b>B</b> 必要に応じた資材を準備する。</div></td><td class="">右記を参照のこと<br/>（各トングに表示あり）</td><td class="">ＡＮＦ上りのコイルは別途作業標準書を参照の事。（大同メタル仮積み～ライン上への運搬作業１１－５－３－１）</td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">13</td><td class="mono c">2</td><td class="mono c">10-11</td><td class=""><div class="ab"><b>A</b> クレーンをトング置場まで移動し<br/>フックにトングワイヤーを掛ける。</div></td><td class="">周囲の安全確認を行う事。<br/>フックとワイヤー間で指を挟まない事。</td><td class=""></td><td class="">（図１）</td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">15</td><td class="mono c">3</td><td class="mono c">12-13</td><td class=""><div class="ab"><b>A</b> トングを置場より上昇させ<br/>フロアー上まで移動する。</div><div class="ab"><b>B</b> 退避する。</div></td><td class="">ロックピン入りを確認の事。<br/>（図２）<br/>進行方向に人や物がないか確認の事。</td><td class="">図３</td><td class=""></td><td class="">ロックピン入り</td><td class=""></td></tr>
+<tr><td class="mono c">17</td><td class="mono c">4</td><td class="mono c">14-19</td><td class=""><div class="ab"><b>A</b> 高さ調整治具を取り付ける。<br/>図４<br/>包装された状態（ビニール、ＶＣＩ紙、外装紙など）での　トング使用による吊り上げは禁止。必ず開梱してコイルのみで吊る事。　　平成２８年１月３１日追加　　　　　　　　　　　　　　　　　　　　　　　　平成２８年１月２９日コイル落下　運搬事故対策</div><div class="ab"><b>B</b> 補助出来れば行う。</div></td><td class="">取り付ける時は製品上では行わず<br/>床面に近い低い場所で行う事。<br/>製品の巾に対して使用する治具を選択する。（表を参照）<br/>治具の設置面の汚れや異物など無き事。<br/>トング側の内径、外径シュー（緩衝ボード）<br/>の汚れ、損傷具合を点検の事。</td><td class="">（図５）</td><td class="">あれば交換<br/>あれば交換</td><td class="">ロックピン出</td><td class=""></td></tr>
+<tr><td class="mono c">19</td><td class="mono c">5</td><td class="mono c">20-21</td><td class=""><div class="ab"><b>A</b> 内径部にトングを降ろし<br/>コイルを挟む。</div><div class="ab"><b>B</b> 退避する。</div></td><td class="">挟む時はロックピン出を確認の事<br/>リングアーム部に手、指を入れない。（指定箇所を持つ）（リスクレベル３）</td><td class=""></td><td class=""></td><td class="">（図６）</td><td class=""></td></tr>
+<tr><td class="mono c">21</td><td class="mono c">6</td><td class="mono c">22-23</td><td class=""><div class="ab"><b>A</b> ゆっくり吊り上げる。</div><div class="ab"><b>B</b> 退避する。</div></td><td class="">中心を確認の上、地切り後、<br/>荷の安定を確める事。</td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">23</td><td class="mono c">7</td><td class="mono c">24-25</td><td class=""><div class="ab"><b>A</b> 降ろす位置まで移動させる。</div><div class="ab"><b>B</b> 退避する。</div></td><td class="">抜く時はロックピン入りを確認の事。<br/>リングアーム部に手、指を入れない。（指定箇所を持つ）（リスクレベル３）</td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">25</td><td class="mono c">8</td><td class="mono c">26-27</td><td class=""><div class="ab"><b>A</b> パレット等に中心を合わせて<br/>降ろす。<br/>（図７）</div><div class="ab"><b>B</b> トング取っ手を持って<br/>位置合わせを行う。</div></td><td class="">コイル下部に手、指など入れない事。<br/>合図、応答を徹底する。</td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">27</td><td class="mono c">9</td><td class="mono c">28-31</td><td class=""><div class="ab"><b>A</b> 降ろす本数分繰り返す。<br/>（５～７）</div><div class="ab"><b>B</b> 多条積み時、必要に応じた<br/>コイル間緩衝措置をする。<br/>コイル位置合わせを行う。</div></td><td class="">リングアーム部に手、指を入れない。（指定箇所を持つ）（リスクレベル３）<br/>専用治具を使用し、端面で位置合わせを<br/>行う。コイル間に手、指など入れない事。</td><td class="">リプラー、チップボール、クラフト紙など<br/>位置合わせ専用治具<br/>(図８）</td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">33</td><td class="mono c">10</td><td class="mono c">32-33</td><td class=""><div class="ab"><b>A</b> 指定本数積み上げ後、<br/>トングを一旦置場に戻す。</div><div class="ab"><b>B</b> クレーン移動中は退避する。</div></td><td class="">移動時は、進行方向に人や物がない<br/>か確認の事。</td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">35</td><td class="mono c">11</td><td class="mono c">34-37</td><td class=""><div class="ab"><b>A</b> 検査項目の実施。<br/>指示書、データ表等、必要事項の記入。<br/>その後内装、外装梱包を行う。</div><div class="ab"><b>B</b> 内装、外装梱包作業を進める。<br/>(図９）</div></td><td class="">梱包使用に準ずる。</td><td class="">各資材、テープ<br/>締め機、バンド</td><td class=""></td><td class=""></td><td class="">リングアーム部（トラシマ）<br/>には絶対手、指を入れない</td></tr>
+<tr><td class="mono c">37</td><td class="mono c">12</td><td class="mono c">38-40</td><td class="warn"><div class="ab"><b>A</b> ラベルを発行し、規定の場所に貼り付けて<br/>必要な場合は計量して（輸出ＧＷ）物流に払い出す。<br/>＋　安全注意事項</div></td><td class="">相互ラベルチェックを行い、間違いの<br/>無いよう確認する。</td><td class="">ＦＬ</td><td class=""></td><td class=""></td><td class=""></td></tr>
+</tbody></table></div>
+<h4>旧 2枚目［作業標準(2)］</h4><p class="small">ブロックの列: 作業手順 B〜E, 急所 F〜H, 使用治工具 I〜J, 判定基準 K〜L, 異常処置 M〜O, 備考 P〜V　AB分担: A＝A　クレーンマン（指揮者）（B列）／B＝B　梱包者　　（玉掛者）（D列）<br/><span class="pill ng">列ズレ補正</span> 急所: 見出し列G(2件)より手前F(23件)が濃い→作業手順から1列譲受</p>
+<div class="tbl"><table class="pred"><thead><tr><th>新行</th><th>NO<br/>(B)</th><th>旧行</th><th>作業手順 (C:E)<br/>AB時 A=C:D / B=E</th><th>急所 (F)</th><th>使用治工具 (G)</th><th>判定基準 (H)</th><th>異常処置 (J)</th><th>備考 (K)</th></tr></thead><tbody>
+<tr><td class="mono c">39</td><td class="mono c">12</td><td class="mono c">4-9</td><td class="ng"><div class="ab"><b>A</b> トングを置場まで取りに行く。</div><div class="ab"><b>B</b> 梱包パレット等の準備を<br/>する。<br/>（図１０）</div></td><td class="">パレットの用意、ビニール、<br/>外装紙等の用意。<br/>パレットの損傷具合、クギの<br/>飛び出し等、チェック。</td><td class="">ハンマー</td><td class="">飛び出し有れば打ち込む。<br/>損傷有れば、交換等、処置の事。</td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">41</td><td class="mono c">13</td><td class="mono c">10-11</td><td class="ng"><div class="ab"><b>A</b> トングを置場より製品まで移動させる。</div></td><td class="">進行方向に人や物がないか確認の事。<br/>ロックピン入りを確認の事。</td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">43</td><td class="mono c">14</td><td class="mono c">12-13</td><td class="ng"><div class="ab"><b>A</b> 内径部にトングを降ろし<br/>コイルを挟む。</div></td><td class="">ロックピン出を確認の事。<br/>リングアーム部に手、指を入れない。（指定箇所を持つ）（リスクレベル３）</td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">45</td><td class="mono c">15</td><td class="mono c">14-15</td><td class="ng"><div class="ab"><b>A</b> ゆっくり吊り上げる。<br/>（図１１）</div></td><td class="">中心を確認の上、地切り後、<br/>荷の安定を確める事。</td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">47</td><td class="mono c">16</td><td class="mono c">16-19</td><td class="ng"><div class="ab"><b>A</b> 吊ったコイルを移動させ<br/>パレット中心上に降ろす。<br/>（計量する場合は３ｔ秤まで<br/>移動する）<br/>（図１２、１３）</div><div class="ab"><b>B</b> 位置合わせの補助をする。<br/>（指示をする）<br/>コイル移動中は退避の事。</div></td><td class="">進行方向に人や物がないか<br/>確認の事。<br/>コイルの下には絶対に手を入れない。<br/>合図応答を徹底する。</td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">49</td><td class="mono c">17</td><td class="mono c">20-21</td><td class="ng"><div class="ab"><b>A</b> トングを抜く。</div><div class="ab"><b>B</b> 退避する。</div></td><td class="">ロックピン入りを確認の事。<br/>リングアーム部に手、指を入れない。（指定箇所を持つ）（リスクレベル３）</td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">51</td><td class="mono c">18</td><td class="mono c">22-23</td><td class="ng"><div class="ab"><b>A</b> 次のコイルを取りに行く。<br/>（図１４）</div><div class="ab"><b>B</b> コイル間の緩衝処置を行う。<br/>（リプラー、チップボールなど）</div></td><td class="">指定積み数行う。</td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">56</td><td class="mono c">19</td><td class="mono c">24-25</td><td class="ng"><div class="ab"><b>A</b> １４、１５を行う</div></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class="">（削除）</td></tr>
+<tr><td class="mono c">58</td><td class="mono c">20</td><td class="mono c">26-29</td><td class="ng"><div class="ab"><b>A</b> 積んであるコイルに位置を<br/>合わせるように降ろす。</div><div class="ab"><b>B</b> 位置合わせ治具を使用し<br/>下のコイルと合わせる。<br/>（図１５）</div></td><td class="">合図応答を徹底する。<br/>コイル側面より２方向から合わせる。</td><td class="">位置合わせ治具</td><td class="">（図１６）</td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">60</td><td class="mono c">21</td><td class="mono c">30-31</td><td class="ng"><div class="ab"><b>A</b> 指定本数積んだら次のパレット<br/>がある場合繰返す。</div></td><td class="">（削除）</td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">62</td><td class="mono c">22</td><td class="mono c">32-33</td><td class="ng"><div class="ab"><b>A</b> トングを置場に戻す。<br/>（図１７）</div></td><td class="">安全柵を取り付け<br/>（図１８）<br/>チェーンを掛ける事。</td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">64</td><td class="mono c">23</td><td class="mono c">34-35</td><td class="ng"><div class="ab"><b>A</b> 小ラベルに重量を明記の上、コイル番号を控えて<br/>梱包作業に移る。</div></td><td class="">コイル番号とを梱包ナンバーを間違えない事。</td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">66</td><td class="mono c">24</td><td class="mono c">36-37</td><td class="ng"><div class="ab"><b>A</b> 内装及び外装梱包を行う。</div><div class="ab"><b>B</b> （図１９）</div></td><td class="">梱包仕様に準ずる。</td><td class="">各資材など。</td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">68</td><td class="mono c">25</td><td class="mono c">38-40</td><td class="ng"><div class="ab"><b>A</b> ラベルを発行し、規定の場所に貼り付けて<br/>必要に応じて計量し（輸出ＧＷ）物流に払い出す。<br/>＋　安全注意事項</div></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+</tbody></table></div>
+<h3>14-5　検査モード自動運転作業（高精度ライン）</h3>
+<p class="small">対象ページと順序: 1（ブック順(表記なし)） → 2（「全　2ページ中２　 」） → 検査要領（ブック順(表記なし)）。新書式 2 ページ。</p>
+<div class="tbl"><table><thead><tr><th>ヘッダー項目</th><th>新書式</th><th>旧書式の見出し</th><th>値の取り方</th><th>旧書式の値</th><th>新書式に書く値（予測）</th></tr></thead><tbody>
+<tr><td>分類No</td><td class="mono">B7</td><td class="mono">A2(単セル)</td><td>同一セル A2</td><td>14-5</td><td>14-5</td></tr>
+<tr><td>区分</td><td class="mono">D7</td><td class="mono">D2(単セル)</td><td>真下 D3</td><td>検査</td><td>検査</td></tr>
+<tr class="muted-row"><td>工程</td><td class="mono">E7</td><td class="mono">E2</td><td></td><td></td><td><span class="small">（キーワードは有るがデータ空欄）</span></td></tr>
+<tr><td>作業名</td><td class="mono">F7</td><td class="mono">F2(単セル)</td><td>右隣 G2</td><td>検査モード自動運転作業　危険度レベル３</td><td>検査モード自動運転作業　危険度レベル３</td></tr>
+<tr><td>危険度レベル</td><td class="mono">G7</td><td class="mono">G2(単セル)</td><td>真下 G4</td><td>急</td><td><span class="pill ng">誤取得</span> 急</td></tr>
+<tr><td>制定</td><td class="mono">J6</td><td class="mono">M2(単セル)</td><td>右隣 N2</td><td>2012/06/08</td><td>2012年6月8日<br/><span class="small">IsDate</span></td></tr>
+<tr><td>改定</td><td class="mono">J7</td><td class="mono">M3(単セル)</td><td>右隣 N3</td><td>2016/02/06</td><td>2016年2月6日<br/><span class="small">IsDate</span></td></tr>
+</tbody></table></div>
+<h4>旧 1枚目［1］</h4><p class="small">ブロックの列: 作業手順 B〜E, 急所 F〜I, 使用治工具 J〜K, 異常処置 L〜M, 判定基準 N〜P, 備考 Q〜Y</p>
+<div class="tbl"><table class="pred"><thead><tr><th>新行</th><th>NO<br/>(B)</th><th>旧行</th><th>作業手順 (C:E)<br/>AB時 A=C:D / B=E</th><th>急所 (F)</th><th>使用治工具 (G)</th><th>判定基準 (H)</th><th>異常処置 (J)</th><th>備考 (K)</th></tr></thead><tbody>
+<tr><td class="mono c">11</td><td class="mono c">1</td><td class="mono c">8-9</td><td class="">操作盤の「手動・自動」スイッチを自動にする</td><td class="">ロボットティーチングスイッチは常に生産へ</td><td class=""></td><td class=""></td><td class="">TYM</td><td class=""></td></tr>
+<tr><td class="mono c">13</td><td class="mono c">2</td><td class="mono c">10-13</td><td class="">操作盤の「自動起動」ボタンを押す</td><td class="">設備内に人、物の置き忘れが無いか確認後押す事<br/>ロボット待機中は呼び出し音が鳴ります<br/>（ロボット待機中のみシャッター開閉可能）</td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">15</td><td class="mono c">3</td><td class="mono c">14-17</td><td class="">シャッターを開ける<br/></td><td class="">シャッター内に入る時は安全プラグを抜いて安全プラグを持って中に入る事</td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">17</td><td class="mono c">4</td><td class="mono c">18-19</td><td class="">製品間にスペーサーを入れる</td><td class="">吸着パットで板を持ち上げてから入れる</td><td class="">吸着パット<br/>専用スペーサー</td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">19</td><td class="mono c">5</td><td class="mono c">20-31</td><td class="">シャッターを閉める</td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">21</td><td class="mono c">6</td><td class="mono c">32-33</td><td class="">合紙、合板が剥がれている事を確認する</td><td class="">剥がれていなければシャッターを開け、専用冶具にて剥がす</td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">23</td><td class="mono c">7</td><td class="mono c">34-40</td><td class="warn">作業完了ボタンを押す<br/>写真１<br/>＋　安全注意事項</td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+</tbody></table></div>
+<h4>旧 2枚目［2］</h4><p class="small">ブロックの列: 作業手順 B〜E, 急所 F〜I, 使用治工具 J〜K, 判定基準 L〜M, 異常処置 N〜P, 備考 Q〜W</p>
+<div class="tbl"><table class="pred"><thead><tr><th>新行</th><th>NO<br/>(B)</th><th>旧行</th><th>作業手順 (C:E)<br/>AB時 A=C:D / B=E</th><th>急所 (F)</th><th>使用治工具 (G)</th><th>判定基準 (H)</th><th>異常処置 (J)</th><th>備考 (K)</th></tr></thead><tbody>
+<tr><td class="mono c">25</td><td class="mono c">8</td><td class="mono c">4-5</td><td class="">表面検査、板厚測定後板の判定をする</td><td class="">PC画面にて確認<br/>写真２、３</td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">27</td><td class="mono c">9</td><td class="mono c">6-23</td><td class="">搬出場所指示を決定する</td><td class="">操作盤メイン画面<br/>決定するまでロボット待機</td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+<tr><td class="mono c">33</td><td class="mono c">10</td><td class="mono c">24-33</td><td class="">指定枚数まで作業工程３～9を繰り返す</td><td class=""></td><td class=""></td><td class=""></td><td class=""></td><td class=""></td></tr>
+</tbody></table></div>
+<h4>旧 3枚目［検査要領］</h4><p class="small">ブロックの列: 見出しなし</p>
+<p class="small">NO 行が無いため明細なし（ログ「NO列が検出できず明細スキャンをスキップ」）。</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="s10">
+  <h2><span class="num">11</span>不明点・不足資料の一覧</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>ID</th><th>区分</th><th>内容</th><th>影響</th><th>お願いしたいこと</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">Q01</td><td><span class="pill ng">不足資料</span></td><td><code>DebugLog</code> / <code>ResetDebugLog</code> / <code>CloseDebugLog</code> の定義モジュールが無い</td><td>ログの出力先・形式・第2引数の意味が不明。Web 版の「記録」との対応が決められない</td><td>該当モジュール（.bas）の提供</td></tr>
+      <tr><td class="mono">Q02</td><td><span class="pill ok">受領</span></td><td>原紙シート「作業標準」（Z512-R01）の実物</td><td>受領済み。結合・行高・印刷設定・I列（判定基準 H:I）を確認（§10）</td><td>マクロブック内の原紙が受領した .xlsx と同じかだけ確認したい</td></tr>
+      <tr><td class="mono">Q03</td><td><span class="pill warn">不明</span></td><td>「Main」シートの内容（起動ボタン以外に何があるか）、ThisWorkbook のイベント</td><td>Web 版の入口設計</td><td>マクロブックの提供で解消</td></tr>
+      <tr><td class="mono">Q04</td><td><span class="pill ok">照合済み</span></td><td>旧書式の実データと VBA 実出力</td><td>4冊とも受領し、値・書体・結合・転記ログで全一致（§10）</td><td>ほかのパターンがあれば追加で（golden テストに足します）</td></tr>
+      <tr><td class="mono">Q05</td><td><span class="pill warn">不明</span></td><td>説明書 HTML（作業標準転記_説明書.html）の内容</td><td>利用者向けの期待動作・運用手順（保存先・命名）が分からない</td><td>HTML の提供</td></tr>
+      <tr><td class="mono">Q06</td><td><span class="pill ok">実データで裏付け</span></td><td>年号なし年の推定: コメント「≦12→令和 / ≧13→平成」、コード「全て平成」</td><td>11-3-1「10年 6月 20日」はコードなら 1998年（正）、コメントなら 2028年（誤）</td><td>コードどおり（全て平成）で進める。異論があればお知らせください</td></tr>
+      <tr><td class="mono">Q07</td><td><span class="pill warn">仕様確認</span></td><td>西暦の出力形式: コメント「yyyy/m/d」、コード「yyyy年m月d日」、ご提示例「2007年 9月 18日」（空白あり）</td><td>一致判定の基準</td><td>「2007年9月18日」（空白なし）を正として良いか</td></tr>
+      <tr><td class="mono">Q08</td><td><span class="pill warn">仕様確認</span></td><td>「日」が無い日付に 1日 を補う挙動</td><td>原文に無い情報が生成される</td><td>そのまま残すか</td></tr>
+      <tr><td class="mono">Q09</td><td><span class="pill warn">仕様確認</span></td><td>「H19.9.18」「H19/9/18」「大正」「T/M」は未変換で原文のまま</td><td>実データに存在するか</td><td>実データで頻度確認。追加対応は別件として判断</td></tr>
+      <tr><td class="mono">Q10</td><td><span class="pill warn">仕様確認</span></td><td>「年」無しで IsDate 真（例「9/18」「2024/7/4」）は VBA の CDate（ja-JP ロケール）依存</td><td>Python で ja-JP の CDate を模倣する範囲</td><td>実データに現れる書き方の一覧</td></tr>
+      <tr><td class="mono">Q11</td><td><span class="pill warn">仕様確認</span></td><td>列ズレ補正で前ブロックの colTo を削った結果 colTo &lt; colFrom になる場合、負幅 Range で JoinCellsText が走る</td><td>Excel の Range 正規化に依存した挙動</td><td>実データで発生するか確認。Python では「同じセル集合」になるよう再現</td></tr>
+      <tr><td class="mono">Q12</td><td><span class="pill warn">仕様確認</span></td><td>NO 検出の癖（A・B 両方数値→重複、数値ヘッダー値の誤検出、NO は常に A 列値）</td><td>明細件数・NO 表示</td><td>そのまま再現で良いか</td></tr>
+      <tr><td class="mono">Q13</td><td><span class="pill warn">仕様確認</span></td><td>AB 分担で両欄空でも NO を書きカーソルを進める</td><td>空行が残る</td><td>そのまま再現で良いか</td></tr>
+      <tr><td class="mono">Q14</td><td><span class="pill ok">方針決定</span></td><td>写真・図の転記を Web 版の対象にするか</td><td>VBA にある機能は削らない方針なので3本柱すべて移植する。受領4冊は写真・図が多い</td><td>不要（使わないなら画面で選ばなければよい）</td></tr>
+      <tr><td class="mono">Q15</td><td><span class="pill warn">運用</span></td><td>Web 版の出力先（ファイル名・保存フォルダ・上書き/連番）。VBA は同一ブック内シート追加・未保存</td><td>出力形式の設計</td><td>保存先フォルダと命名規則（例: 転記結果_旧ブック名_yyyymmdd_hhmmss.xlsx）</td></tr>
+      <tr><td class="mono">Q16</td><td><span class="pill ok">判明</span></td><td>旧書式の .xls の比率</td><td>受領4冊はすべて .xls。Excel ブリッジで読む（§12）</td><td>不要</td></tr>
+      <tr><td class="mono">Q17</td><td><span class="pill warn">前提</span></td><td>Web アプリを動かす PC に Excel があるか</td><td>Excel ブリッジの成立条件。VBA が動く PC なら満たす</td><td>Excel が無い PC で使う予定があるかだけ教えてください</td></tr>
+      <tr><td class="mono">Q18</td><td><span class="pill warn">仕様確認</span></td><td>ヘッダー値のフォント（太字・色）をキーワードセルから継承している</td><td>見た目の一致</td><td>そのまま再現で良いか（値セル由来に変えるなら仕様変更として記録）</td></tr>
+      <tr><td class="mono">Q19</td><td><span class="pill warn">仕様確認</span></td><td>同一ページ番号のシートが複数ある場合の順序</td><td>明細順</td><td>実データで発生するか</td></tr>
+      <tr><td class="mono">Q20</td><td><span class="pill warn">運用</span></td><td>「シート削除」の Web 版での意味（出力ファイルの削除？履歴の削除？）</td><td>機能対応表</td><td>方針の決定</td></tr>
+      <tr><td class="mono">Q21</td><td><span class="pill warn">不明</span></td><td>「急所|成否」以外に旧書式で使われている見出しの別名（例: 要点・ポイント・判断基準 等）</td><td>未検出による欠落</td><td>実データで洗い出し。追加はコード定数の変更として明示</td></tr>
+      <tr><td class="mono">Q23</td><td><span class="pill ng">確定・判断待ち</span></td><td>R1: 旧書式末尾「＋ 安全注意事項」と関連標準番号が最後の明細に混ざる</td><td>実出力4冊で確認</td><td>§17 の判断事項 D3</td></tr>
+      <tr><td class="mono">Q24</td><td><span class="pill ng">確定・判断待ち</span></td><td>R2: 空に近いページで列ズレ補正が誤作動し、NO 番号が作業手順として転記される</td><td>7-1-2 実出力の 58〜64行で確認</td><td>§17 の判断事項 D4</td></tr>
+      <tr><td class="mono">Q25</td><td><span class="pill ng">確定・判断待ち</span></td><td>R3・R4: 危険度レベルが「急」や別行の値になる。「リスクレベル」表記を拾わない</td><td>14-5 の G7「急」、7-3-1-1 の G7「3」を実出力で確認。11-3-1 の作業名は正しい（ご回答）</td><td>§17 の判断事項 D4</td></tr>
+      <tr><td class="mono">Q26</td><td><span class="pill warn">仕様確認</span></td><td>R6: 最初の NO 行より上の注記（資格要件・全体注意）が転記されない</td><td>14-5・11-3-1</td><td>このままで良いか（手直しで入れる運用か）</td></tr>
+      <tr><td class="mono">Q27</td><td><span class="pill ng">確定・判断待ち</span></td><td>出力の印刷範囲が B1:Q29 に縮み、2ページ目以降が印刷されない</td><td>実出力4冊とも B1:Q29。プレビューに出ない（ご確認）</td><td>§17 の判断事項 D2</td></tr>
+      <tr><td class="mono">Q28</td><td><span class="pill ng">確定・判断待ち</span></td><td>3ページ目以降のページ番号表記が「全 2ページ中2」のまま</td><td>7-1-2・11-3-1 の実出力 M53 で確認</td><td>§17 の判断事項 D2</td></tr>
+      <tr><td class="mono">Q29</td><td><span class="pill ok">確定</span></td><td>R8: VBA の Trim が全角スペースを削るか</td><td>削る（11-3-1 の実出力と一致）</td><td>不要</td></tr>
+      <tr><td class="mono">Q31</td><td><span class="pill ng">確定・判断待ち</span></td><td>R11: 転記ログの「(システム) n枚目を自動追加」行が次の行に上書きされて残らない</td><td>実出力4冊で確認</td><td>§17 の判断事項 D5</td></tr>
+      <tr><td class="mono">Q30</td><td><span class="pill warn">仕様確認</span></td><td>旧原紙由来と見られる小さな図形群（X〜AB列 27〜44行付近）と非表示図形も「図」で複製される</td><td>7-3-1-1・7-1-2・14-5</td><td>「図」を実際に使っているか。使っているなら出力に余計な図形が出ていないか</td></tr>
+      <tr><td class="mono">Q22</td><td><span class="pill ok">判明</span></td><td>移植先のリポジトリ</td><td>ViVio-Hellon/excel-format-converter（空のリポジトリ）。基盤は python-web-tools VER3.6.0</td><td>不要</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- ============================================================ -->
+<section id="s11">
+  <h2><span class="num">12</span>既存基盤の調査と流用の特定（手順3〜5）</h2>
+  <div class="callout">
+    <p><strong>調べたもの:</strong> 基盤の python-web-tools（梱包資材総合ツール VER3.6.0、コミット 4c0f010）と、同じ基盤から作業標準管理システムを移植した db-viewer。移植先の excel-format-converter は<strong>コミットが1つも無い空のリポジトリ</strong>でした。</p>
+    <p><strong>結論:</strong> 起動・停止・待機画面・自動終了・長い処理の進捗・設定画面・フォルダ参照・記録（操作番号とエラー記録、VER3.6.0）・画面の外枠と CSS/JS は業務から切り離されており、<strong>そのまま複製して使えます</strong>。業務 DB・マスタ・モード・権限は梱包資材の業務に結びついていて、本ツールには不要です。Excel を動かす部分は db-viewer の cscript ブリッジと同じ型で新しく書きます。</p>
+  </div>
+  <h3>流用判定</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>部品（python-web-tools）</th><th>判定</th><th>本ツールでの使い方</th></tr></thead>
+    <tbody>
+      <tr><td>Start.vbs / start.bat / stop.bat</td><td><span class="pill ok">そのまま</span></td><td>表示名だけ差し替え。CP932・CRLF の規約と検査（test_launch_files）ごと複製</td></tr>
+      <tr><td>start_app.py / launch_guard.py / server.py / boot_server.py / process_manager.py</td><td><span class="pill ok">そのまま</span></td><td>モードを1つに固定（db-viewer と同じ改変）。ポートと app_id は config/app.json</td></tr>
+      <tr><td>app_config.py / config/app.json</td><td><span class="pill ok">そのまま</span></td><td>app_id <code>nlm.excel-format-converter</code>、ポート 8753（梱包 8713・8723、db-viewer 8743 と重ならない）</td></tr>
+      <tr><td>logging_utils.py / trace_log.py / routes/trace.py / errorlog.js（VER3.6.0）</td><td><span class="pill ok">そのまま</span></td><td>VBA の DebugLog の置き換え。DebugLog の文言はそのままログに出し、エラーは操作番号つきで記録・なぜなぜ用に書き出せる</td></tr>
+      <tr><td>idle_exit.py / health.js / routes/health.py</td><td><span class="pill ok">そのまま</span></td><td>タブを閉じたら終わる。転記中は終わらない</td></tr>
+      <tr><td>jobs.py / running.js / jobs.js / busy.js</td><td><span class="pill ok">そのまま</span></td><td>転記の進捗（n枚目・明細m件・Excel 適用中）、二重起動の断り</td></tr>
+      <tr><td>user_settings.py</td><td><span class="pill ok">そのまま</span></td><td>原紙ファイル・出力フォルダ・説明書・既定の行間隔をこの PC に保存（VBA の定数と GetSetting の代わり）</td></tr>
+      <tr><td>presenters/fs_browse.py と「参照…」ダイアログ</td><td><span class="pill ok">そのまま</span></td><td>旧書式ブックの選択（共有フォルダを一覧、.xls/.xlsx/.xlsm で絞る）、原紙・出力フォルダの指定</td></tr>
+      <tr><td>app/__init__.py / app/shell.py / base.html / css 4本 / js 共通</td><td><span class="pill warn">複製して改変</span></td><td>レールは「書式変換」「設定」「記録」の3つ。モード・画面ロック・権限を外す（db-viewer と同じ外し方）</td></tr>
+      <tr><td>routes/settings.py / settings.html / views/settings.js</td><td><span class="pill warn">構造を流用</span></td><td>タブ構成と良し悪し付きチェック一覧はそのまま。項目は本ツールのもの（原紙の7ラベル検証、Excel・cscript の有無）</td></tr>
+      <tr><td>vendor/accdb_converter/xlsx_writer.py</td><td><span class="pill ok">そのまま</span></td><td>転記ログを .xlsx でも残す（新規ブック作成用。原紙の編集には使わない）</td></tr>
+      <tr><td>vendor/accdb_converter/xlsx_reader.py</td><td><span class="pill warn">一部</span></td><td>値だけ読める。結合・書体・図形を読めないので旧書式の読み取りには足りない。テストで VBA 実出力（期待値）を読むのに使う</td></tr>
+      <tr><td>tests/_isolation.py / _web.py / test_launch_files.py / golden の枠</td><td><span class="pill ok">そのまま</span></td><td>本物の設定を汚さない隔離、画面 API の試験、起動ファイルの文字コード検査</td></tr>
+      <tr><td>db-viewer の accdb_bridge（bridge.vbs + importer.py）</td><td><span class="pill ok">型を流用</span></td><td>cscript で VBScript を起こし、UTF-16 の TSV で受け渡す流儀をそのまま使い、ADODB の代わりに Excel.Application を起こす</td></tr>
+      <tr><td>printing.py（HTML 帳票）</td><td><span class="pill prv">使わない</span></td><td>新書式は Excel の原紙そのものが帳票。印刷は Excel で行う</td></tr>
+      <tr><td>sqlite_toolkit / source_db / data_sync / master_* / modes / access_control / screen_lock</td><td><span class="pill prv">使わない</span></td><td>本ツールは DB もマスタも持たない。1モード・権限なし・作業状態をプロセスに持たない</td></tr>
+      <tr><td>梱包の業務モジュール（board_*, pallet_*, lot_*, placement_* ほか）</td><td><span class="pill prv">使わない</span></td><td>業務が違う</td></tr>
+    </tbody>
+  </table></div>
+  <h3>標準ライブラリで足りない部分と、その埋め方</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>必要なこと</th><th>標準ライブラリだけでは</th><th>埋め方</th></tr></thead>
+    <tbody>
+      <tr><td>旧書式 .xls の値・結合・太字・色・図形・シートの可視/順序を読む</td><td>読めない（.xls は OLE 複合形式）</td><td>cscript → VBScript → Excel.Application で開き、TSV に書き出して Python が読む</td></tr>
+      <tr><td>ACE OLE DB（Excel 8.0）で .xls を読む案</td><td>—</td><td><span class="pill ng">不採用</span> 値しか取れず、結合・書体・図形が取れない。VBA と同じ結果にならない</td></tr>
+      <tr><td>原紙をコピーして行の複製・書込・結合・改ページ・書体・図形の貼付をする</td><td>xlsx の XML を直接編集すれば文字列までは可能だが、図形の複製は困難</td><td>同じ Excel ブリッジで、Python が作った配置計画をそのまま適用して保存</td></tr>
+      <tr><td>判定・検索・西暦変換・配置計算・ログ生成</td><td>可能</td><td>純粋な Python 関数。今回の試算がそのまま土台（VBA 実出力4冊と全一致）</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+
+<!-- ============================================================ -->
+<section id="s12">
+  <h2><span class="num">13</span>移植方針（案）</h2>
+  <div class="callout">
+    <p><strong>要点:</strong> 判定・検索・西暦変換・配置計算・ログ生成は<strong>すべて Python 標準ライブラリの純粋関数</strong>にし、VBA と同じ入力で同じ「配置計画」が出ることをテストで固定します。Excel ファイルの<strong>読み・書きの物理層</strong>だけを差し替え可能にし、写真・図と .xls の要否（Q14・Q16・Q17）で案A/案Bを選びます。</p>
+  </div>
+
+  <h3>共通: 層の分け方</h3>
+  <pre class="mermaid">
+flowchart LR
+  subgraph IN["読み取り層(差し替え可)"]
+    R1["xlsx/xlsm リーダ<br/>zipfile + xml.etree(標準)"]
+    R2["Excel COM ブリッジ<br/>cscript → VBScript → Excel.Application<br/>(.xls・図形情報)"]
+  end
+  R1 --> M["グリッドモデル<br/>セル値 / 結合範囲 / 太字 / 文字色<br/>図形(種別・名前・Top/Left/幅高)<br/>シート可視・順序"]
+  R2 --> M
+  M --> E["転記エンジン(純粋 Python)<br/>normalize / find_keyword / adjacent_value<br/>wareki / block_ranges / column_shift<br/>no_rows / ab_headers / join_cells / placer"]
+  E --> P["配置計画 JSON<br/>セル書込(番地・値・太字・色)<br/>結合/解除・ページ追加・図形配置<br/>転記ログ6列"]
+  P --> W1["書込層A: Excel COM ブリッジ<br/>原紙 .xlsx を Excel で開き計画を適用<br/>(図形コピーまで完全再現)"]
+  P --> W2["書込層B: 標準ライブラリ<br/>原紙 .xlsx の XML を直接編集<br/>(文字列・結合・書式・改ページ)"]
+  W1 --> O["出力 .xlsx + 転記ログ + 記録"]
+  W2 --> O
+  </pre>
+
+  <div class="grid2">
+    <div class="card">
+      <h4>案A（推奨・完全再現）: Python 判定 ＋ Excel COM ブリッジで物理層</h4>
+      <ul>
+        <li>既存の <code>cscript → VBScript</code> 経路をそのまま使い、ADODB の代わりに <code>Excel.Application</code> を起こす（追加ライブラリ不要）</li>
+        <li>読み: VBScript が旧ブックを開き、セル値・結合・太字・色・図形情報を TSV/JSON に書き出す（<code>ExportDetailedSheetStructure</code> と同等）。<strong>.xls もそのまま読める</strong></li>
+        <li>書き: VBScript が原紙を開き、Python の配置計画どおりにセル書込・結合・改ページ・図形 Copy/Paste を実行して保存。<strong>写真・図の3本柱すべて</strong>を VBA と同じ API で再現</li>
+        <li>条件: Web アプリを動かす PC に Excel があること（Q17）。VBA が動いている PC なら満たす</li>
+        <li>欠点: Excel 起動分の時間（数秒）。サーバー化（1台で複数人）には不向き</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>案B（Excel 不要）: 標準ライブラリで xlsx を直接読み書き</h4>
+      <ul>
+        <li>読み: .xlsx/.xlsm を zipfile ＋ xml.etree で解析（値・結合・styles.xml の太字/色・drawing の図形位置）。<strong>.xls は読めない</strong>（事前に .xlsx 変換の運用が必要）</li>
+        <li>書き: 原紙 .xlsx をコピーし sheet XML を編集（値・結合/解除・行複製・rowBreaks・フォント styles）。画像は drawing/media を複製すれば可能、オートシェイプの完全再現は困難</li>
+        <li>利点: Excel 無しで動き、サーバー 1 台運用も可能。処理が速い</li>
+        <li>欠点: 実装量が大きく、図形の見た目一致の保証が弱い。原紙 XML への依存が強く、原紙改版時の追従コストが高い</li>
+      </ul>
+    </div>
+  </div>
+  <div class="callout ok">
+    <p><strong>決定:</strong> 受領した旧書式4冊はすべて .xls で、写真・図も多数あります。標準ライブラリでは .xls を読めず、ACE OLE DB では結合・書体・図形が取れないため、<strong>案A（Python 判定 ＋ Excel ブリッジ）で進めます</strong>。判定部分は VBA 実出力4冊と全一致を確認済みです。</p>
+    <p><strong>前提:</strong> 使う PC に Excel があること（VBA が動いている PC なら満たします）。</p>
+  </div>
+
+  <h3>Web 画面（python-web-tools の作法に合わせる）</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>画面・操作</th><th>内容</th><th>VBA 対応</th></tr></thead>
+    <tbody>
+      <tr><td>レール「作業標準転記」</td><td>旧書式ブックの選択（共有フォルダ参照 または アップロード）、転記対象 3 チェック、行間隔プルダウン（空けなし〜6行空け、既定 1行空け）、「転記実行」</td><td>frmMode</td></tr>
+      <tr><td>実行中</td><td>jobs による進捗（n枚目 / 明細 m件 / ページ p）。中断不可は VBA と同じ</td><td>Main_Transfer</td></tr>
+      <tr><td>結果</td><td>完了サマリ（旧ページ数・新ページ数・出力ファイル）、転記ログ 6 列を画面の表に表示、出力 .xlsx を開く/保存先を開く</td><td>MsgBox ＋ 転記ログシート</td></tr>
+      <tr><td>プレビュー（追加価値）</td><td>配置計画をもとに新書式の文字列配置を HTML 表で表示（Excel を開かずに確認）。書込結果は Excel が正</td><td>—</td></tr>
+      <tr><td>出力一覧 / 削除</td><td>出力フォルダ内の転記結果ファイル一覧、選択削除（確認付き）</td><td>DeleteTransferredSheets（Q20）</td></tr>
+      <tr><td>説明書</td><td>設定したパスの HTML へのリンク（到達不能なら理由を表示）</td><td>OpenManual</td></tr>
+      <tr><td>設定</td><td>原紙ファイル、出力フォルダ、説明書パス、既定の行間隔、ブリッジ方式（A/B）。原紙は起動時と実行前に <code>ValidateTemplate</code> と同じ 7 ラベル検証</td><td>定数</td></tr>
+      <tr><td>記録</td><td>DebugLog 相当は既存「記録」（記録番号つき）へ。VBA の DebugLog 文言はそのまま残す</td><td>DebugLog</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>excel-format-converter の構成（案）</h3>
+  <pre>excel-format-converter/
+  Start.vbs  start.bat  stop.bat                 起動・停止（python-web-tools 複製、CP932/CRLF）
+  start_app.py launch_guard.py server.py boot_server.py process_manager.py requirements.txt（Flask・waitress のみ）
+  config/app.json                                app_id nlm.excel-format-converter / 表示名「作業標準書 書式変換」/ port 8753
+  app/                                           Flask: routes(health, pending, settings, trace, convert) / templates / static
+  format_converter/
+    app_config.py logging_utils.py trace_log.py idle_exit.py jobs.py user_settings.py boot_screen.py   基盤複製
+    presenters/fs_browse.py presenters/settings.py
+    tenki/                                       転記エンジン（純粋 Python・VBA と同じ手順）
+      rules.py      §6 の定数（既定値＝VBA）
+      model.py      旧書式の格子（値・結合・太字・色・混在・図形・UsedRange・可視）
+      normalize.py  NormalizeForMatch / VBA Trim / IsNumeric / IsDate / CStr の再現
+      finder.py     FindKeywordNormalized / GetAdjacentValue / IsLabelLikeText / IsBlankDatePlaceholder
+      wareki.py     ConvertToSeireki
+      layout.py     ページ選別・順序 / 列範囲 / 列ズレ補正 / NO行 / AB分担 / JoinCellsText(Strict)
+      placer.py     ページ・カーソル / ヘッダー / 明細 / AB / 図形配置 → 配置計画
+      logbook.py    転記ログ（A列で次の行を決める VBA の書き方ごと）
+      service.py    1冊の転記: 読む → 計画 → 適用 → 保存
+    excel_bridge/
+      bridge.vbs    ASCII だけの VBScript。read: 旧ブック → TSV / apply: 配置計画 → 原紙コピーに適用して保存
+      runner.py     cscript の起動・タイムアウト・結果の回収（db-viewer の importer と同じ型）
+  vendor/xlsx_writer.py xlsx_reader.py
+  tests/  単体（西暦・正規化・検索・列範囲・ページ送り・ログ）/ golden（4冊: 旧書式の格子 → VBA 実出力）/ 画面 API / 起動ファイル
+  docs/   01_VBA解析 02_基盤調査 03_移植計画 04_不明点・判断事項 05_使い方 06_検証結果
+  FOUNDATION_ORIGIN.md  変更履歴</pre>
+
+  <h3>工程（ご確認後）</h3>
+  <ol>
+    <li>基盤の複製（起動・外枠・設定・記録・ジョブ）と起動確認。FOUNDATION_ORIGIN に複製元コミットを記録</li>
+    <li>転記エンジン（tenki/）を試算器から正式な形に起こし、単体テストと golden テスト（4冊とも VBA 実出力と全一致）を通す</li>
+    <li>Excel ブリッジの read（旧ブック → 格子）。Windows で 4冊を読み、今回の試算に使った格子と同じになることを確認</li>
+    <li>Excel ブリッジの apply（配置計画 → 原紙）。出力ブックを VBA 実出力と同じ比較器にかけて全一致を確認</li>
+    <li>写真・図の複製（Copy/Paste、位置保持、失敗ログ）。VBA で「写真」「図」を入れた出力と比較</li>
+    <li>画面（書式変換・設定・記録）、進捗、注意表示、出力の保存と開く</li>
+    <li>判断事項（§17）の反映。直すと決まったものは「意図した差異」として一覧に残す</li>
+    <li>完了報告（このページと docs/06 を更新）</li>
+  </ol>
+</section>
+
+<!-- ============================================================ -->
+<section id="s13">
+  <h2><span class="num">14</span>VBA と Python の機能対応表</h2>
+  <p class="small">場所はすべて excel-format-converter の <code>format_converter/</code> 配下（tenki/ は転記エンジン）。状態: <span class="pill ok">新規</span>＝VBA から移植して新しく書く（判定部分は試算で VBA 実出力と一致確認済み）、<span class="pill pub">基盤</span>＝python-web-tools の部品を使う、<span class="pill warn">保留</span>＝判断待ち。</p>
+  <div class="tbl"><table>
+    <thead><tr><th>VBA</th><th>Python（案）</th><th>状態</th><th>一致確認の方法</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">frmMode</td><td>tenki.html / tenki.js（3チェック＋行間隔）</td><td><span class="pill pub">基盤</span></td><td>既定値（文字列のみ・1行空け）、未選択時の断り</td></tr>
+      <tr><td class="mono">Main_Transfer</td><td>tenki/service.run(book, options) → excel_bridge read → 配置計画＋ログ → excel_bridge apply</td><td><span class="pill ok">新規</span></td><td>ゴールデン全件</td></tr>
+      <tr><td class="mono">GetOldPageSheets / GetPageNumberFromSheet</td><td>layout.select_page_sheets</td><td><span class="pill ok">新規</span></td><td>除外名・前方一致・ページ番号抽出（全角）・同順位</td></tr>
+      <tr><td class="mono">ValidateTemplate / CheckLabel</td><td>placer.validate_template（設定保存時と実行前）</td><td><span class="pill ok">新規</span></td><td>7ラベル欠落で断り</td></tr>
+      <tr><td class="mono">CreateOutputSheet / EnsureSpace / ForceAddPage / GetNewPageStartRow</td><td>placer.PageCursor</td><td><span class="pill ok">新規</span></td><td>ページ先頭行・カーソル・終端の数列（§4 表）</td></tr>
+      <tr><td class="mono">ClearDataArea</td><td>配置計画「clear_rows」（図形は TopLeftCell 行で判定）</td><td><span class="pill ok">新規</span></td><td>原紙記入例が残らない</td></tr>
+      <tr><td class="mono">NormalizeForMatch</td><td>normalize.normalize_for_match</td><td><span class="pill ok">新規</span></td><td>コードポイント表の全文字</td></tr>
+      <tr><td class="mono">FindKeywordNormalized</td><td>finder.find_keyword</td><td><span class="pill ok">新規</span></td><td>単セル優先・連結・最左・同列は上</td></tr>
+      <tr><td class="mono">GetAdjacentValue / IsLabelLikeText / IsBlankDatePlaceholder</td><td>finder.adjacent_value, normalize.is_label_like, is_blank_date_placeholder</td><td><span class="pill ok">新規</span></td><td>4段の優先順と各ガード</td></tr>
+      <tr><td class="mono">ConvertToSeireki</td><td>wareki.convert_to_seireki</td><td><span class="pill ok">新規</span></td><td>§15 の表</td></tr>
+      <tr><td class="mono">DetectBlockRanges / FixColumnShiftForAllBlocks / IsColOwnedByOther</td><td>layout.detect_block_ranges, fix_column_shift</td><td><span class="pill ok">新規</span></td><td>2倍閾値の境界、譲り受け、UsedRange 最終列</td></tr>
+      <tr><td class="mono">ScanDetailRows / GetActualLastRow</td><td>layout.no_rows, actual_last_row</td><td><span class="pill ok">新規</span></td><td>A/B 両数値、末尾 +9、lastRow 上限</td></tr>
+      <tr><td class="mono">DetectAbHeaders / PlaceWorkStepsAB / GetKyushoStartColOrDefault</td><td>layout.detect_ab_headers, placer.place_work_steps_ab</td><td><span class="pill ok">新規</span></td><td>候補条件・除外語・abEndCol・空欄時の wroteAny</td></tr>
+      <tr><td class="mono">JoinCellsText / JoinCellsTextStrict</td><td>layout.join_cells(strict=False/True)</td><td><span class="pill ok">新規</span></td><td>結合セルの帰属規則、LF 連結</td></tr>
+      <tr><td class="mono">ApplySourceFont</td><td>配置計画の font 属性（Meiryo UI・bold・color）→ writer</td><td><span class="pill ok">新規</span></td><td>太字・色の継承元（キーワードセル/左上セル）</td></tr>
+      <tr><td class="mono">CopyShapesKeepLayout / ShapeTypeName</td><td>placer.place_shapes → excel_bridge apply（Copy/Paste・位置保持・失敗ログ）</td><td><span class="pill ok">新規</span></td><td>種別名・位置（top/left）・失敗ログ</td></tr>
+      <tr><td class="mono">InitLogSheet / WriteLog</td><td>logbook（6列・同じ文言・A列で次の行を決める書き方ごと）→ 出力ブックの「転記ログ」シート＋画面の表</td><td><span class="pill ok">新規</span>＋<span class="pill pub">基盤</span></td><td>ログ行の順序と文言（処理日時は除く）</td></tr>
+      <tr><td class="mono">DebugLog / ResetDebugLog / CloseDebugLog</td><td>logging_utils / trace_log（VER3.6.0 の操作番号・エラー記録）に DebugLog 文言をそのまま出す</td><td><span class="pill pub">基盤</span>（Q01）</td><td>—</td></tr>
+      <tr><td class="mono">DeleteTransferredSheets</td><td>出力フォルダの転記結果ファイル削除（確認付き）</td><td><span class="pill warn">保留(Q20)</span></td><td>—</td></tr>
+      <tr><td class="mono">OpenManual</td><td>設定パスへのリンク＋到達確認</td><td><span class="pill pub">基盤</span></td><td>—</td></tr>
+      <tr><td class="mono">ExportSheet.ExportDetailedSheetStructure</td><td>テストデータ採取用マクロとして VBA 側で継続使用。Python 側は readers が同じ情報を model 化</td><td><span class="pill ok">採取に流用</span></td><td>—</td></tr>
+      <tr><td class="mono">【◇】汎用（PATH_説明書 以外）</td><td>移植対象外</td><td><span class="pill prv">対象外</span></td><td>—</td></tr>
+      <tr><td class="mono">Application.GetOpenFilename</td><td>fs_browse（共有フォルダ参照）またはアップロード</td><td><span class="pill pub">基盤</span></td><td>—</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- ============================================================ -->
+<section id="s14">
+  <h2><span class="num">15</span>テストと VBA との結果比較の計画</h2>
+  <div class="callout ok">
+    <p><strong>基準はもう揃っています:</strong> 旧書式4冊と、その VBA 実出力4冊（転記結果・転記ログ）。今回の試算で使った比較器（値・書体・結合・転記ログ）をそのまま golden テストにします。現時点で4冊とも全一致です。</p>
+  </div>
+  <div class="tbl"><table>
+    <thead><tr><th>試験</th><th>入力</th><th>期待値</th><th>Excel が要るか</th></tr></thead>
+    <tbody>
+      <tr><td>golden（判定）</td><td>旧書式4冊の格子（値・結合・太字・色・混在・UsedRange・可視）を JSON で同梱</td><td>VBA 実出力のセル・書体・結合・転記ログ</td><td>不要（どの PC でも回る）</td></tr>
+      <tr><td>golden（読み取り）</td><td>旧書式4冊（.xls）</td><td>Excel ブリッジの read の結果が、同梱の格子と同じ</td><td>要る（Windows で実施）</td></tr>
+      <tr><td>golden（書き出し）</td><td>旧書式4冊</td><td>出力ブックを比較器にかけて VBA 実出力と全一致。印刷範囲・改ページも</td><td>要る（Windows で実施）</td></tr>
+      <tr><td>単体</td><td>§15 の西暦変換表・境界値</td><td>表のとおり</td><td>不要</td></tr>
+    </tbody>
+  </table></div>
+  <h3>比較の基準</h3>
+  <ul>
+    <li><strong>基準＝VBA の実出力</strong>。各サンプル旧ブックについて、VBA で転記した「転記結果」「転記ログ」をダンプ用マクロで TSV 化（セル番地・値・太字・色・結合範囲・改ページ行・図形の種別/名前/Top/Left/幅/高）</li>
+    <li>Python は同じ旧ブックから配置計画→出力を作り、<strong>セル単位</strong>で突き合わせる。転記ログは「処理日時」を除く5列を行順で比較</li>
+    <li>差異は「VBA の癖の再現漏れ（直す）」「Excel 環境差（ロケール・フォント）」「意図した差異（承認済みのみ）」に分類して一覧化</li>
+  </ul>
+
+  <h3>検証対象（ご指定の観点）</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>観点</th><th>本ツールでの具体項目</th></tr></thead>
+    <tbody>
+      <tr><td>判定結果</td><td>対象シートの選別と順序 / 見出しのヒット位置 / 隣接値の採用段 / ラベル判定 / AB 判定と colA・colB / 列ズレ補正の発火</td></tr>
+      <tr><td>計算結果</td><td>西暦変換 / ページ先頭行・カーソル・終端 / colFrom・colTo</td></tr>
+      <tr><td>寸法・数量</td><td>新書式ページ数 / 明細件数 / 図形の Top・Left・幅・高</td></tr>
+      <tr><td>分岐条件</td><td>oldP=1 のヘッダー / wroteAny / RESERVE_SLOT_ON_MISS / 作業手順空欄のログ無し / 両欄空の AB</td></tr>
+      <tr><td>マスタ参照結果</td><td>（マスタ無し）定数表A・B・Cの既定値が VBA と同一であること</td></tr>
+      <tr><td>出力データ</td><td>セル値・LF 連結順・太字・色・結合/解除・改ページ・NO 値（A列）・転記ログ 5 列</td></tr>
+      <tr><td>例外ケース</td><td>NO 無しシート / 見出し未検出ブロック / 図形コピー失敗 / 原紙ラベル欠落 / 対象シート 0 枚</td></tr>
+      <tr><td>境界値</td><td>下表</td></tr>
+      <tr><td>エラー時の動作</td><td>致命エラーで中断し出力は途中状態で残る / 品質例外はログ継続</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>ConvertToSeireki の期待値表（コードから導出。VBA 実行で裏取り予定）</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>入力</th><th>期待出力</th><th>経路</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">H19年 9月 18日</td><td class="mono">2007年9月18日</td><td>H → 1988+19。空白除去</td></tr>
+      <tr><td class="mono">平成19年8月16日</td><td class="mono">2007年8月16日</td><td>平成</td></tr>
+      <tr><td class="mono">h19年9月18日</td><td class="mono">2007年9月18日</td><td>UCase</td></tr>
+      <tr><td class="mono">R3年5月1日 / 令和3年5月1日</td><td class="mono">2021年5月1日</td><td>R / 令和</td></tr>
+      <tr><td class="mono">S60年1月1日 / 昭和60年1月1日</td><td class="mono">1985年1月1日</td><td>S / 昭和</td></tr>
+      <tr><td class="mono">２００７年８月１６日</td><td class="mono">2007年8月16日</td><td>全角→半角</td></tr>
+      <tr><td class="mono">2007年8月16日改訂</td><td class="mono">2007年8月16日</td><td>日の後ろは無視</td></tr>
+      <tr><td class="mono">6年4月1日</td><td class="mono">1994年4月1日</td><td>年号なし→平成（Q06）</td></tr>
+      <tr><td class="mono">18年10月17日</td><td class="mono">2006年10月17日</td><td>年号なし→平成</td></tr>
+      <tr><td class="mono">30年6月17日</td><td class="mono">2018年6月17日</td><td>「年」有りは IsDate を通さない</td></tr>
+      <tr><td class="mono">H19年9月</td><td class="mono">2007年9月1日</td><td>日なし→1日（Q08）</td></tr>
+      <tr><td class="mono">H19年2月31日</td><td class="mono">2007年2月31日</td><td>暦妥当性なし</td></tr>
+      <tr><td class="mono">H19年13月1日</td><td class="mono">H19年13月1日</td><td>月範囲外→原文</td></tr>
+      <tr><td class="mono">1899年1月1日 / 2101年1月1日</td><td class="mono">原文のまま</td><td>年範囲外</td></tr>
+      <tr><td class="mono">H19.9.18</td><td class="mono">H19.9.18</td><td>「年」なし・IsDate 偽</td></tr>
+      <tr><td class="mono">大正5年1月1日 / T5年1月1日</td><td class="mono">原文のまま</td><td>未対応年号</td></tr>
+      <tr><td class="mono">制定H19年9月18日</td><td class="mono">原文のまま</td><td>head が判定不能</td></tr>
+      <tr><td class="mono">2024/7/4</td><td class="mono">2024年7月4日</td><td>IsDate 経路（ロケール）</td></tr>
+      <tr><td class="mono">9/18</td><td class="mono">(実行年)年9月18日</td><td>IsDate 経路。年が実行時依存（Q10）</td></tr>
+      <tr><td class="mono">年　月　日</td><td class="mono">原文のまま</td><td>数値なし（GetAdjacentValue 段階で未記入扱い）</td></tr>
+      <tr><td class="mono">（空文字）</td><td class="mono">（空文字）</td><td>正規化後空</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>その他の境界値</h3>
+  <ul>
+    <li>ページ送り: 行間隔2で 9 件目が 27 行、10 件目が 33 行（2ページ目）。行間隔1で 17 件目が 27 行、18 件目が 33 行。行間隔7で 3 件目が 25 行、4 件目が 33 行</li>
+    <li>列ズレ補正: cntHeader=3 のとき cntPrev=6 で発火、5 で発火しない。cntHeader=0 のとき cntPrev=1 で発火</li>
+    <li>末尾明細: 最後の NO 行＋9 行、lastRow で切る。lastRow &lt; NO 行＋9 のとき</li>
+    <li>AB 候補: 長さ 2（不採用）/ 3（採用）/ 20（採用）/ 21（不採用）。「12」「2024/1/1」は不採用。除外語の完全一致（「作業手順」）は不採用、部分一致（「作業手順書」）は採用</li>
+    <li>FindKeyword: 同じ語が B3 と A10 にある → A10（最左）。A3 と A10 → A3（同列は上）。単セル一致が C5、連結一致が A2 → C5</li>
+    <li>GetAdjacentValue: 右隣が「制定」（ラベル語）で真下に値 → 真下。右隣が「年　月　日」→ 次の段へ</li>
+    <li>JoinCellsText: 結合 D11:E15 の左上が範囲内 → 全文を最初の明細に。Strict では範囲が D11:E12 なら不採用</li>
+    <li>NO 検出: 1 / 1.0 / "3"（文字列）は採用、0 / −1 / 1.5 / "No.1" は不採用</li>
+    <li>シート選別: 「RA」「RA-01」「表紙」「目次2」は除外、「ＲＡ」（全角）は対象。非表示シートは対象外</li>
+  </ul>
+</section>
+
+<!-- ============================================================ -->
+<section id="s15">
+  <h2><span class="num">16</span>Web画面で困る場面のチェック（Excel が絡む操作の置き場所）</h2>
+  <div class="callout">
+    <p><strong>結論:</strong> ご想定どおり、頭脳は Python 側に寄ります。Excel に触るのは cscript 経由の VBScript 2本（旧ブックの読み出し・原紙への適用）だけで、<strong>ブラウザは Excel に一切触れません</strong>。ブラウザが担うのは「選ぶ・設定する・実行する・ログと配置を見る・開くボタンを押す」の5つです。VBA のボタン操作のうち Web で<strong>そのままでは成立しないもの</strong>は4か所あり、いずれも既存基盤に前例があるか、設計で回避できます。致命的に不可能なものはありません（ただし将来「1台のサーバーで全員が使う」形にすると前提が崩れる操作があり、表の最右列に記しました）。</p>
+  </div>
+  <div class="tbl"><table>
+    <thead><tr><th>VBA の操作</th><th>ブラウザで困る理由</th><th>Web 版での置き方</th><th>困る度</th><th>基盤の前例</th><th>サーバー1台化した場合</th></tr></thead>
+    <tbody>
+      <tr><td>旧書式ブックを選ぶ<br/><code class="k">GetOpenFilename</code></td><td>ブラウザのファイル選択は<strong>中身</strong>しか渡せず、UNC パスは取れない。サーバー側のフォルダをブラウザは覗けない</td><td>①「参照…」で<strong>サーバー側</strong>が共有フォルダを一覧して選ぶ（拡張子 .xls/.xlsx/.xlsm で絞る）。②アップロード（ドラッグ&amp;ドロップ可）の2経路を用意。選んだ後は Python が開く</td><td><span class="pill warn">工夫</span></td><td>fs_browse「参照…」ダイアログ、settings の <code class="k">request.files</code> アップロード</td><td>①は共有フォルダをサーバーが読めれば可。②はそのまま可</td></tr>
+      <tr><td>結果を Excel で開く・保存先を開く<br/>（VBA は同一ブックにシート追加）</td><td>http ページから <code class="k">file://</code> や UNC へのリンクはブラウザが遮断。ブラウザは Excel を起こせない</td><td>「開く」ボタン → サーバー（同じ PC で動く Python）が <code class="k">os.startfile</code> で Excel を起こす。「保存先を開く」も同様。ダウンロードは使わない</td><td><span class="pill ok">前例あり</span></td><td>record.py の「VBA ShellExecute と同じ」、browse.py / log.py の保存先を開く</td><td><span class="pill ng">不可</span>（別 PC の Excel は起こせない → ダウンロードか共有フォルダ経由に変わる）</td></tr>
+      <tr><td>説明書 HTML を開く<br/><code class="k">FollowHyperlink</code>（UNC）</td><td>同上（file:// 遮断）</td><td>サーバーが <code class="k">os.startfile</code> で既定ブラウザに開かせる、または Flask が HTML を読んで配信する。到達不能なら理由を画面に出す（VBA の警告文言を踏襲）</td><td><span class="pill ok">前例あり</span></td><td>startfile ＋ 設定画面の良し悪し付きチェック</td><td>配信方式なら可</td></tr>
+      <tr><td>削除確認 <code class="k">MsgBox vbYesNo</code></td><td>無し（ブラウザの confirm でも可だが基盤は独自ダイアログ）</td><td>ページ内の確認ダイアログ（件数を出す）→ 削除 → 完了トースト</td><td><span class="pill ok">問題なし</span></td><td>マスタ管理・設定の確認ダイアログ、toast.js</td><td>可</td></tr>
+      <tr><td>転記実行中の待ち<br/><code class="k">Me.Hide → Main_Transfer → Me.Show</code>（モーダル）</td><td>HTTP は長い処理で待てない。タブを閉じても処理を止めたくない</td><td>jobs に登録して進捗（n枚目 / 明細 m件 / ページ p / Excel 適用中）を表示。タブを閉じても続き、戻れば結果を再取得。実行中は二重起動を断る</td><td><span class="pill ok">前例あり</span></td><td>jobs.py / running.js / busy.js（処理中は自動終了しない）</td><td>可</td></tr>
+      <tr><td>写真・図の複製<br/><code class="k">Shape.Copy → Paste</code></td><td>Excel の Copy/Paste は <strong>Windows のクリップボード</strong>を通る。裏で動く cscript が利用者の作業中クリップボードと取り合う可能性</td><td>Excel ブリッジを非表示インスタンスで起こし、1件ずつ Copy→Paste→検証、失敗は VBA と同じ「貼付失敗のためスキップ」でログ。転記ジョブは PC 内で直列化。画像は <code class="k">Shapes.AddPicture</code>（ファイル経由）への置換も選択肢（見た目一致を実データで確認してから）</td><td><span class="pill warn">工夫</span></td><td>cscript ブリッジの型（accdb_bridge）、ジョブ直列化</td><td>サーバーに Excel が要る。別案Bへ</td></tr>
+      <tr><td>出力の保存<br/>（VBA は未保存のまま利用者任せ）</td><td>ブラウザは「名前を付けて保存」の場所をサーバーに指示できない</td><td>設定の出力フォルダへ <code class="k">転記結果_&lt;旧ブック名&gt;_yyyymmdd_hhmmss.xlsx</code> のように自動命名で保存（命名は Q15）。転記ログも同名で .xlsx/TSV に。重複は VBA の _2 相当として連番</td><td><span class="pill warn">運用決め</span></td><td>export の保存先設定、xlsx_writer</td><td>可（共有フォルダ）</td></tr>
+      <tr><td>原紙の保護 <code class="k">Protect</code> / シート非表示 <code class="k">VeryHidden</code></td><td>概念が無い</td><td>原紙 .xlsx は読み取り専用で配置し、実行前に 7 ラベル検証。非表示シートの管理は不要</td><td><span class="pill ok">問題なし</span></td><td>—</td><td>可</td></tr>
+      <tr><td>Excel 起動時のマクロ警告</td><td>（困らない方向）</td><td>出力はマクロ無しの .xlsx になるため警告が出なくなる</td><td><span class="pill ok">改善</span></td><td>—</td><td>可</td></tr>
+      <tr><td>出力ファイルが Excel で開かれたまま再実行</td><td>サーバー側の保存が失敗する</td><td>連番で別名保存し、理由を画面に出す（VBA も同一ブック内で _2 と増える）</td><td><span class="pill ok">問題なし</span></td><td>断りを reason で運ぶ作法</td><td>可</td></tr>
+      <tr><td>同時に複数人が実行</td><td>VBA は各自の Excel で独立</td><td>各 PC で各自のサーバーが動く形（127.0.0.1）なら独立。出力名に PC 名を含めて衝突回避</td><td><span class="pill ok">問題なし</span></td><td>ログ名に PC 名を入れる作法</td><td>キュー化が必要</td></tr>
+      <tr><td>画面での結果確認</td><td>.xls/.xlsx をブラウザは表示できない</td><td>配置計画から新書式の<strong>文字列配置を HTML 表で表示</strong>（ヘッダー7＋明細行＋ページ区切り）。写真・図は「n個をPページへ配置」の件数表示。正は Excel ファイル</td><td><span class="pill ok">追加価値</span></td><td>一覧の表（grid.js）</td><td>可</td></tr>
+      <tr><td>印刷</td><td>ブラウザ印刷は新書式を再現できない</td><td>Web からは印刷しない。開いた Excel で印刷（原紙の印刷設定と改ページがそのまま）</td><td><span class="pill ok">問題なし</span></td><td>—</td><td>開ける PC で印刷</td></tr>
+    </tbody>
+  </table></div>
+  <h3>ブラウザが持つもの・持たないもの</h3>
+  <div class="grid2">
+    <div class="card">
+      <h4>ブラウザ（HTML/JS）が持つ</h4>
+      <ul>
+        <li>旧ブックの選択 UI（参照 / アップロード）、3 チェック、行間隔</li>
+        <li>実行ボタン、進捗表示、結果サマリ、転記ログ表、配置プレビュー表</li>
+        <li>「Excel で開く」「保存先を開く」「説明書」「出力を削除」の<strong>依頼ボタン</strong>（実行はサーバー）</li>
+        <li>設定（原紙・出力先・説明書・既定行間隔・方式）</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Python（サーバー）が持つ</h4>
+      <ul>
+        <li>§5 の判定・検索・西暦変換・配置計算・ログ生成（純粋関数）</li>
+        <li>xlsx 読み（標準ライブラリ）／ cscript→Excel ブリッジの起動と結果回収</li>
+        <li>ファイル保存・命名・連番、startfile、到達性チェック、記録</li>
+        <li>ジョブ直列化と進捗</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="s16">
+  <h2><span class="num">17</span>確認してほしいこと（実装前）</h2>
+  <p>次の判断事項にお答えいただければ、手順8（実装）に入ります。回答が無い項目は「既定」の欄のとおり進めます。</p>
+  <div class="tbl"><table>
+    <thead><tr><th>ID</th><th>決めること</th><th>VBA の現状</th><th>推奨</th><th>既定（回答なし）</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">D1</td><td>全体の進め方</td><td>—</td><td>VBA と同じ結果を出すことを合格条件にする。直すと決めたものだけ「意図した差異」として一覧に残す</td><td>推奨どおり</td></tr>
+      <tr><td class="mono">D2</td><td>印刷範囲とページ番号（Q27・Q28）</td><td>印刷範囲が B1:Q29 で2ページ目以降が印刷されない。3ページ目以降も「全 2ページ中2」</td><td><strong>直す。</strong>印刷範囲を最終ページまで広げ、ページ番号を「全 Nページ中 n」にする。セルの転記内容は変わらない</td><td>VBA どおり</td></tr>
+      <tr><td class="mono">D3</td><td>末尾「＋ 安全注意事項」の混入（R1）</td><td>最後の明細の作業手順に混ざる（4冊すべて）</td><td>第1段階は VBA どおりにし、結果画面で該当行に注意を出す。直すなら新書式の「＋安全注意事項」欄（C28）へ移す案を別途相談</td><td>VBA どおり</td></tr>
+      <tr><td class="mono">D4</td><td>誤取得（R2 NO 番号の誤転記、R3 危険度「急」、R4 別行の危険度）</td><td>実出力のとおり誤った値が入る</td><td>VBA どおりにし、結果画面で「作業手順が数字だけの行」「危険度レベルが1文字や見出し語の値」に注意を出す（出力は変えず、手直しの見落としを防ぐ）</td><td>VBA どおり（注意表示なし）</td></tr>
+      <tr><td class="mono">D5</td><td>転記ログのシステム行の上書き（R11）</td><td>「n枚目を自動追加」の行が残らない</td><td><strong>直す。</strong>ログにだけ影響し、帳票は変わらない</td><td>VBA どおり</td></tr>
+      <tr><td class="mono">D6</td><td>出力の形（Q15）</td><td>マクロブックにシートを追加し、保存は利用者任せ</td><td>出力フォルダに新しいブック「転記結果_&lt;旧ブック名&gt;_yyyymmdd_hhmmss.xlsx」（転記結果・転記ログの2シート）を保存し、画面の「Excel で開く」で開く</td><td>推奨どおり</td></tr>
+      <tr><td class="mono">D7</td><td>「シート削除」の Web 版（Q20）</td><td>転記結果・転記ログのシートを一括削除</td><td>出力フォルダの転記結果ファイルを一覧から選んで削除（確認付き）</td><td>推奨どおり</td></tr>
+    </tbody>
+  </table></div>
+  <h3>あれば助かるもの（無くても進められます）</h3>
+  <ul>
+    <li><strong>Q01</strong> DebugLog / ResetDebugLog / CloseDebugLog の定義モジュール（記録の文言をそろえるため）</li>
+    <li><strong>Q05</strong> 説明書 HTML（作業標準転記_説明書.html）</li>
+    <li><strong>Q04 追加分</strong> ほかのパターンの旧書式と VBA 実出力。「写真」「図」を入れて転記した出力が1冊あると、図形の複製も golden テストにできます</li>
+    <li><strong>Q17</strong> Excel が入っていない PC で使う予定があるか</li>
+  </ul>
+  <h3>実装の最初の区切り</h3>
+  <p>ご確認後、最初に「基盤の複製」「転記エンジン」「golden テスト（Excel 無しで回る判定部分）」を excel-format-converter に入れます。ここで4冊とも VBA 実出力と全一致することをテストで示し、その後に Excel ブリッジ（読み・書き）と画面へ進みます。</p>
+</section>
+
+
+<footer>作業標準転記（VBA）解析報告 / 2026-10-02 / 解析対象 VBA 5 ファイル・3,147 行、原紙1冊、旧書式4冊、VBA 実出力4冊</footer>
+</main>
+</div>
