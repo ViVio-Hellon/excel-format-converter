@@ -39,7 +39,8 @@ async function run() {
       const o = options();
       for (const k of ["do_text", "do_photo", "do_shape"]) form.append(k, o[k] ? "1" : "0");
       form.append("pitch", String(o.pitch));
-      body = await api.post("/api/convert/upload", form);
+      // FormData は postForm で送る(post は JSON にするため、ファイルが空の {} になって届く)
+      body = await api.postForm("/api/convert/upload", form);
     } else {
       body = await api.post("/api/convert/start", { source: el.source.value, ...options() });
     }

@@ -78,6 +78,30 @@ class ConvertApiTest(unittest.TestCase):
         self.assertFalse(target.exists())
         self.assertTrue(keep.exists())                    # 転記結果_ 以外は消さない
 
+    def test_upload_receives_file(self):
+        """ファイルを送ると、ブックが届いて次の確かめ(転記対象)まで進む。"""
+        import io
+
+        data = {"file": (io.BytesIO(b"\xd0\xcf\x11\xe0"), "7-1-2_押し加工品段替え作業.xls"),
+                "do_text": "0", "do_photo": "0", "do_shape": "0", "pitch": "2"}
+        r = self.c.post("/api/convert/upload", data=data, content_type="multipart/form-data", headers=auth())
+        self.assertEqual(r.get_json()["error"]["message"], "転記対象を1つ以上選択してください。")
+
+    def test_upload_without_file(self):
+        r = self.c.post("/api/convert/upload", json={}, headers=auth())
+        self.assertEqual(r.get_json()["error"]["message"], "旧書式ブックを選んでください。")
+
+    def test_screen_sends_file_as_form(self):
+        """画面はブックを FormData(postForm)で送る。
+
+        api.post は本文を JSON にするので、FormData を渡すと `{}` が届き、
+        選んでいても「旧書式ブックを選んでください。」と断られる(記録番号 9e2b3602)。
+        """
+        js = (Path(__file__).resolve().parents[1] / "app" / "static" / "js" / "views" / "convert.js").read_text(
+            encoding="utf-8")
+        self.assertIn('api.postForm("/api/convert/upload"', js)
+        self.assertNotIn('api.post("/api/convert/upload"', js)
+
     def test_delete_nothing(self):
         r = self.post("/api/convert/delete", {"names": []})
         self.assertEqual(r.status_code, 404)

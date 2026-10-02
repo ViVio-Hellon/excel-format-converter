@@ -3,7 +3,7 @@
 旧書式の作業標準書(Excel)を新書式 **Z512-R01** の原紙へ転記する VBA(`modJisTransfer` ほか)を、
 python-web-tools の基盤に載せた Web システムにしたものです。
 
-## いまの状態(0.1.0)
+## いまの状態(0.1.1)
 
 - 転記の判定は VBA と同じ手順。**VBA 実出力4冊と値・書体・結合・転記ログが一致**(golden テスト)
 - 画面(書式変換・設定)と、Excel を動かすブリッジ(`cscript → VBScript → Excel.Application`)まで実装
