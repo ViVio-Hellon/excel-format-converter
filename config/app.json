@@ -1,7 +1,7 @@
 {
   "app_id": "nlm.excel-format-converter",
   "display_name": "作業標準書 書式変換",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "monitor_level": 2,
 
   "local_dir_name": "ExcelFormatConverter",

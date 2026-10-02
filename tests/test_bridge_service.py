@@ -23,7 +23,7 @@ from .test_golden import template_sheet
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def read_tsv_like_bridge(grid: dict) -> str:
+def read_tsv_like_bridge(grid: dict, end: bool = True) -> str:
     """bridge.vbs DumpSheet と同じ形の行を作る(試験用)。"""
     lines = []
     for i, sh in enumerate(grid["sheets"], 1):
@@ -37,6 +37,8 @@ def read_tsv_like_bridge(grid: dict) -> str:
         for s in sh.get("shapes", []):
             lines.append("\t".join(["P", str(s["index"]), runner.esc(s["name"]), str(s["type"]), str(s["top"]),
                                     str(s["left"]), "1"]))
+    if end:
+        lines.append(f"END\t{len(grid['sheets'])}")
     return "\r\n".join(lines) + "\r\n"
 
 
@@ -67,6 +69,16 @@ class ReadOutputTest(unittest.TestCase):
         self.assertEqual(sh["name"], "作業標準\t１")
         self.assertEqual(sh["cells"][0], [1, 1, "s", "一行目\n二行目\tタブ\\円", True, None])
         self.assertEqual(sh["shapes"][0]["type"], 13)
+
+
+    def test_unfinished_read_is_an_error(self):
+        """終わりの印が無い(Excel 側で途中で止まった)読み取りは、失敗として断る。"""
+        grid = load("grids/14-5.json")
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "book.tsv"
+            p.write_bytes(read_tsv_like_bridge(grid, end=False).encode("utf-16"))
+            with self.assertRaises(runner.BridgeError):
+                runner.parse_read_output(p)
 
 
 class PlanLinesTest(unittest.TestCase):

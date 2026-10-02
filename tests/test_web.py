@@ -37,6 +37,42 @@ class PageTest(unittest.TestCase):
         self.assertEqual(self.c.get("/api/convert/state", headers=auth()).status_code, 200)
 
 
+class SecurityTest(unittest.TestCase):
+    """基盤の守り(python-web-tools と同じ)がこのツールでも効いているか。"""
+
+    def setUp(self):
+        self.c = make_client()
+
+    def test_token_required_for_writes(self):
+        for path in ("/api/convert/start", "/api/convert/delete", "/api/settings/save", "/api/convert/upload"):
+            with self.subTest(path=path):
+                self.assertEqual(self.c.post(path, json={}).status_code, 401)
+
+    def test_wrong_token(self):
+        r = self.c.get("/api/convert/state", headers={"X-Tool-Token": "違う"})
+        self.assertEqual(r.status_code, 401)
+
+    def test_foreign_host(self):
+        r = self.c.get("/api/convert/state", headers={**auth(), "Host": "evil.example:8753"})
+        self.assertEqual(r.status_code, 400)
+
+    def test_cross_site(self):
+        r = self.c.post("/api/convert/delete", json={"names": ["x"]}, headers={**auth(), "Sec-Fetch-Site": "cross-site"})
+        self.assertEqual(r.status_code, 403)
+        r = self.c.get("/convert", headers={"Sec-Fetch-Site": "cross-site"})
+        self.assertEqual(r.status_code, 403)
+
+    def test_health_is_open(self):
+        body = self.c.get("/api/health").get_json()
+        self.assertEqual(body["app_id"], "nlm.excel-format-converter")
+
+    def test_cannot_delete_outside_output_folder(self):
+        for name in ("../転記結果_x.xlsx", "..\\転記結果_x.xlsx", "/etc/passwd", "転記結果_x.xlsx/.."):
+            with self.subTest(name=name):
+                r = self.c.post("/api/convert/delete", json={"names": [name]}, headers=auth())
+                self.assertEqual(r.status_code, 404)
+
+
 class ConvertApiTest(unittest.TestCase):
     def setUp(self):
         self.c = make_client()

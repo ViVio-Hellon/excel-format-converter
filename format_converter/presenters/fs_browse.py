@@ -137,7 +137,7 @@ def browse(path_text: str, *, access: bool = False, suffixes_only: tuple[str, ..
                                     is_dir=False))
 
     if view.files:
-        view.message = f"このフォルダに 本体・Access・Excel のファイルが {len(view.files)} 件あります。"
+        view.message = f"このフォルダに 選べるファイルが {len(view.files)} 件あります。"
     elif not view.dirs:
         view.message = "このフォルダは空です。"
     if view.truncated:

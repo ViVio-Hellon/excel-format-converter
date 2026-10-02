@@ -6,7 +6,6 @@ VBA では原紙はマクロブックの中、説明書の場所と行間隔の�
 from __future__ import annotations
 
 import os
-import shutil
 import socket
 from dataclasses import asdict, dataclass, field
 from pathlib import Path

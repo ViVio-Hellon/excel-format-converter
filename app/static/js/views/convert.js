@@ -152,13 +152,18 @@ async function post(url, body) {
 
 /* ---------------- 参照(サーバ側のフォルダを辿ってブックを選ぶ) ---------------- */
 const browser = {};
+let browseSeq = 0;
 
 async function browseTo(path) {
+  // 続けて開いたとき、**後から頼んだ一覧だけを出す**(先に頼んだ遅い応答で上書きしない)
+  const seq = ++browseSeq;
   try {
     const view = await api.get(`/api/fs/list?kind=book&path=${encodeURIComponent(path || "")}`);
+    if (seq !== browseSeq) return;
     browser.path.value = view.path;
     browser.note.hidden = !view.message;
     browser.note.textContent = view.message;
+    browser.note.className = `status status--${view.readable ? "ok" : "ng"}`;
     browser.up.disabled = !view.parent;
     browser.upPath = view.parent;
     const source = view.readable ? [...view.dirs, ...view.files] : view.roots;

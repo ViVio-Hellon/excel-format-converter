@@ -106,10 +106,14 @@ const browser = {};
 let browseTarget = null;
 let browseFile = false;
 let browseKind = "book";
+let browseSeq = 0;
 
 async function browseTo(path) {
+  // 後から頼んだ一覧だけを出す(先に頼んだ遅い応答で上書きしない)
+  const seq = ++browseSeq;
   try {
     const view = await api.get(`/api/fs/list?path=${encodeURIComponent(path || "")}&kind=${browseKind}`);
+    if (seq !== browseSeq) return;
     browser.note.hidden = !view.message;
     browser.note.textContent = view.message;
     browser.note.className = `status status--${view.readable ? "ok" : "ng"}`;

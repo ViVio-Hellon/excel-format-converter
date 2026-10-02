@@ -1126,3 +1126,18 @@ dialog::backdrop { background: var(--scrim); }
 .paths > small, .paths > .why { grid-column: 2; margin: -2px 0 4px; font-size: var(--fs-xs); color: var(--muted);
                                 overflow-wrap: anywhere; }
 @media (max-width: 760px) { .paths { grid-template-columns: 1fr; } .paths > small, .paths > .why { grid-column: 1; } }
+
+/* 確かめた項目の並び(設定「いまの状態」「この端末」・書式変換の結果)。
+   左に項目名、右に値と理由。左の縦線の色で良し悪しを示す */
+.checks { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; margin: 0; }
+.checks .check { display: contents; }
+.checks dt { color: var(--muted); font-size: var(--fs-sm); padding: 4px 0 4px 10px; border-left: 3px solid var(--rule); }
+.checks dd { margin: 0; padding: 4px 0; display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; min-width: 0; }
+.checks .v { font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
+.checks .why { color: var(--muted); font-size: var(--fs-xs); overflow-wrap: anywhere; }
+.checks .check--ok dt { border-left-color: var(--state-ok); }
+.checks .check--warn dt { border-left-color: var(--state-warn); }
+.checks .check--ng dt { border-left-color: var(--state-error); }
+@media (max-width: 640px) {
+  .checks { grid-template-columns: minmax(0, 1fr); }
+}

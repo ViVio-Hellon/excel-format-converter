@@ -65,6 +65,8 @@ def _run(args: list[str], what: str, timeout_sec: float) -> None:
     except subprocess.TimeoutExpired:
         raise BridgeError(f"{what}が {timeout_sec:.0f} 秒で終わりませんでした。"
                           "Excel が確認の窓を出して止まっていないか、タスクマネージャーで確かめてください。") from None
+    if proc.returncode == 0 and proc.stderr:
+        log.warning("Excel ブリッジ(%s)の標準エラー: %s", what, _decode(proc.stderr))
     if proc.returncode != 0:
         err = _decode(proc.stderr) or _decode(proc.stdout)
         hint = {3: "ファイルが見つかりません。", 4: "Excel を起動できませんでした。Excel が入っているか確かめてください。",
@@ -108,9 +110,13 @@ def parse_read_output(path: Path, source: str = "") -> dict[str, Any]:
     """bridge.vbs read の出力 → `book_from_dict` が受ける形。"""
     sheets: list[dict[str, Any]] = []
     cur: Optional[dict[str, Any]] = None
+    finished = False
     for line in _lines(path):
         p = line.split("\t")
         tag = p[0]
+        if tag == "END":
+            finished = int(p[1]) == len(sheets)
+            continue
         if tag == "S":
             cur = {"name": unesc(p[2]), "visible": p[3] == "1", "used": [int(x) for x in p[4:8]],
                    "cells": [], "merges": [], "shapes": []}
@@ -126,6 +132,9 @@ def parse_read_output(path: Path, source: str = "") -> dict[str, Any]:
         elif tag == "P":
             cur["shapes"].append({"index": int(p[1]), "name": unesc(p[2]), "type": int(p[3]),
                                   "top": float(p[4]), "left": float(p[5]), "visible": p[6] == "1"})
+    if not finished:
+        raise BridgeError("旧書式ブックの読み取りが最後まで終わりませんでした(Excel 側で止まりました)。"
+                          "記録の詳しいログを確かめてください。")
     return {"source": source, "sheets": sheets}
 
 

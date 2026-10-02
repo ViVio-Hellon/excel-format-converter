@@ -15,8 +15,6 @@
 """
 from __future__ import annotations
 
-import unittest
-from typing import Any, Optional
 
 # 試験用の起動トークン。**本物と同じ経路を通す**ために必ず付ける
 TOKEN = "test-token-abc123"

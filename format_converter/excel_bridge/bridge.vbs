@@ -15,6 +15,7 @@
 '   C <TAB> row <TAB> col <TAB> kind <TAB> text <TAB> bold(1/0/blank=mixed) <TAB> color(RRGGBB/blank=mixed)
 '   M <TAB> r1 <TAB> c1 <TAB> r2 <TAB> c2
 '   P <TAB> index <TAB> name <TAB> type <TAB> top <TAB> left <TAB> visible(1/0)
+'   END <TAB> sheet count   (last line; missing = the read did not finish)
 '   kind: s=string n=number d=date b=boolean x=error e=no value (formatted only)
 '   text: CStr(Range.Value) as VBA would see it (error cells use Range.Text)
 '
@@ -99,6 +100,8 @@ Sub DoRead(bookPath, outPath)
     i = i + 1
     DumpSheet f, ws, i
   Next
+  ' end marker: Python treats a file without it as a failed read (cscript may exit 0 on a script error)
+  f.WriteLine "END" & vbTab & i
   f.Close
   wb.Close False
 End Sub
@@ -112,22 +115,18 @@ Sub DumpSheet(f, ws, idx)
   f.WriteLine Join(Array("S", idx, Esc(ws.Name), B(ws.Visible = xlSheetVisible), r1, c1, r2, c2), vbTab)
   ' hidden sheets are never transferred (the VBA only looks at visible ones): name only
   If ws.Visible <> xlSheetVisible Then Exit Sub
-  ' always cover A1:Z100 as well: the VBA searches there even outside UsedRange
-  Dim lastR, lastC
-  lastR = r2: If lastR < 100 Then lastR = 100
-  lastC = c2: If lastC < 26 Then lastC = 26
-  If ws.Application.WorksheetFunction.CountA(ws.Cells) = 0 And r2 = 1 And c2 = 1 Then lastR = 1: lastC = 1
-  Dim vals: vals = ws.Range(ws.Cells(1, 1), ws.Cells(lastR, lastC)).Value
+  ' only UsedRange is read cell by cell: outside it every cell is empty (the VBA searches A1:Z100,
+  ' but an empty cell there needs no record). One COM call fetches all the values at once.
+  Dim vals: vals = ur.Value
+  Dim oneCell: oneCell = (ur.Rows.Count = 1 And ur.Columns.Count = 1)
   Dim r, c, cell, v, kind, text
-  For r = 1 To lastR
-    For c = 1 To lastC
-      If lastR = 1 And lastC = 1 Then v = vals Else v = vals(r, c)
+  For r = r1 To r2
+    For c = c1 To c2
+      If oneCell Then v = vals Else v = vals(r - r1 + 1, c - c1 + 1)
       Set cell = ws.Cells(r, c)
       kind = KindOf(v)
       If kind = "e" Then
-        If r <= r2 And c <= c2 And r >= r1 And c >= c1 Then
-          If HasFormat(cell) Then f.WriteLine Join(Array("C", r, c, "e", "", FontBold(cell), FontColor(cell)), vbTab)
-        End If
+        If HasFormat(cell) Then f.WriteLine Join(Array("C", r, c, "e", "", FontBold(cell), FontColor(cell)), vbTab)
       Else
         If kind = "x" Then text = cell.Text Else text = CStr(v)
         f.WriteLine Join(Array("C", r, c, kind, Esc(text), FontBold(cell), FontColor(cell)), vbTab)
