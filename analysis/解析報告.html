@@ -137,19 +137,19 @@ html{scroll-behavior:smooth}
     <li><a href="#s13"><span class="num">14</span>機能対応表</a></li>
     <li><a href="#s14"><span class="num">15</span>テストと結果比較の計画</a></li>
     <li><a href="#s15"><span class="num">16</span>Web画面で困る場面のチェック</a></li>
-    <li><a href="#s16"><span class="num">17</span>確認してほしいこと</a></li>
+    <li><a href="#s16"><span class="num">17</span>判断事項と Windows 確認</a></li>
   </ol>
 </nav>
 
 <main>
 <header class="title">
-  <span class="stamp">確認待ち</span>
+  <span class="stamp">Excel確認待ち</span>
   <h1>作業標準転記 解析と移植方針</h1>
   <p class="sub">旧書式の作業標準書（Excel）を新書式 Z512-R01 の原紙へ転記する VBA の全体像、残すべき業務ルール、不明点、Python Web 化の方針案</p>
   <div class="meta">
     <span>解析対象: frmMode.frm / frmMode.frx / modJisTransfer.bas / ExportSheet.bas / 【◇】汎用.bas</span>
-    <span>更新: 2026-10-02（VBA 実出力との照合・基盤調査・方針確定）</span>
-    <span>状態: 手順1〜7 完了。VBA 実出力4冊とセル単位で全一致（§10）。移植先 excel-format-converter は空のリポジトリ。<strong>実装（手順8）はご確認待ち</strong></span>
+    <span>更新: 2026-10-02（判断事項の反映・0.1.0 実装）</span>
+    <span>状態: <strong>0.1.0 を実装</strong>（excel-format-converter ブランチ claude/magical-shannon-zis4ts）。判定は VBA 実出力4冊と全一致。<strong>Excel を動かす部分は Windows での確認待ち</strong></span>
   </div>
 </header>
 
@@ -180,7 +180,7 @@ html{scroll-behavior:smooth}
     <p><strong>重要な性質:</strong> 原紙のラベル配置は固定（6行目ラベル・7行目値、8行目に明細見出し）。旧書式側は固定でないため、「探す」「隣を読む」「連結する」のヒューリスティックが本体です。移植ではこのヒューリスティックを<strong>1つも簡略化せず</strong>同じ順序・同じ閾値で再現することが一致の条件になります。</p>
   </div>
   <div class="callout warn">
-    <p><strong>進み具合:</strong> 手順1〜7（構造解析・業務フロー・基盤調査・流用の特定・対応表・不明点・方針）が終わりました。VBA の手順をなぞった Python の試算は、受け取った VBA 実出力4冊と<strong>値・書体・結合・転記ログのすべてで一致</strong>しています（§10）。実装（手順8）はご確認後に始めます。</p>
+    <p><strong>進み具合:</strong> 判断事項（§17）をいただき、0.1.0 を実装しました。転記の判定は VBA と同じ手順で、VBA 実出力4冊と<strong>値・書体・結合・印刷範囲・改ページ・転記ログのすべてで一致</strong>することをテストで示しています（76件、Excel 不要）。Excel を動かす部分（cscript → VBScript → Excel）は、この開発環境に Excel が無いため<strong>Windows での確認がまだ</strong>です（§17 の確認手順）。</p>
   </div>
 </section>
 
@@ -1020,7 +1020,6 @@ flowchart LR
       <tr><td>レール「作業標準転記」</td><td>旧書式ブックの選択（共有フォルダ参照 または アップロード）、転記対象 3 チェック、行間隔プルダウン（空けなし〜6行空け、既定 1行空け）、「転記実行」</td><td>frmMode</td></tr>
       <tr><td>実行中</td><td>jobs による進捗（n枚目 / 明細 m件 / ページ p）。中断不可は VBA と同じ</td><td>Main_Transfer</td></tr>
       <tr><td>結果</td><td>完了サマリ（旧ページ数・新ページ数・出力ファイル）、転記ログ 6 列を画面の表に表示、出力 .xlsx を開く/保存先を開く</td><td>MsgBox ＋ 転記ログシート</td></tr>
-      <tr><td>プレビュー（追加価値）</td><td>配置計画をもとに新書式の文字列配置を HTML 表で表示（Excel を開かずに確認）。書込結果は Excel が正</td><td>—</td></tr>
       <tr><td>出力一覧 / 削除</td><td>出力フォルダ内の転記結果ファイル一覧、選択削除（確認付き）</td><td>DeleteTransferredSheets（Q20）</td></tr>
       <tr><td>説明書</td><td>設定したパスの HTML へのリンク（到達不能なら理由を表示）</td><td>OpenManual</td></tr>
       <tr><td>設定</td><td>原紙ファイル、出力フォルダ、説明書パス、既定の行間隔、ブリッジ方式（A/B）。原紙は起動時と実行前に <code>ValidateTemplate</code> と同じ 7 ラベル検証</td><td>定数</td></tr>
@@ -1202,7 +1201,7 @@ flowchart LR
       <tr><td>Excel 起動時のマクロ警告</td><td>（困らない方向）</td><td>出力はマクロ無しの .xlsx になるため警告が出なくなる</td><td><span class="pill ok">改善</span></td><td>—</td><td>可</td></tr>
       <tr><td>出力ファイルが Excel で開かれたまま再実行</td><td>サーバー側の保存が失敗する</td><td>連番で別名保存し、理由を画面に出す（VBA も同一ブック内で _2 と増える）</td><td><span class="pill ok">問題なし</span></td><td>断りを reason で運ぶ作法</td><td>可</td></tr>
       <tr><td>同時に複数人が実行</td><td>VBA は各自の Excel で独立</td><td>各 PC で各自のサーバーが動く形（127.0.0.1）なら独立。出力名に PC 名を含めて衝突回避</td><td><span class="pill ok">問題なし</span></td><td>ログ名に PC 名を入れる作法</td><td>キュー化が必要</td></tr>
-      <tr><td>画面での結果確認</td><td>.xls/.xlsx をブラウザは表示できない</td><td>配置計画から新書式の<strong>文字列配置を HTML 表で表示</strong>（ヘッダー7＋明細行＋ページ区切り）。写真・図は「n個をPページへ配置」の件数表示。正は Excel ファイル</td><td><span class="pill ok">追加価値</span></td><td>一覧の表（grid.js）</td><td>可</td></tr>
+      <tr><td>画面での結果確認</td><td>.xls/.xlsx をブラウザは表示できない</td><td>画面には件数（旧/新ページ・明細数）と転記ログだけを出し、中身は「Excel で開く」で確認する。<strong>印刷プレビューは作らない</strong>（転記 → 手直しが前提で、成果物は Excel ファイル）</td><td><span class="pill ok">方針決定</span></td><td>—</td><td>可</td></tr>
       <tr><td>印刷</td><td>ブラウザ印刷は新書式を再現できない</td><td>Web からは印刷しない。開いた Excel で印刷（原紙の印刷設定と改ページがそのまま）</td><td><span class="pill ok">問題なし</span></td><td>—</td><td>開ける PC で印刷</td></tr>
     </tbody>
   </table></div>
@@ -1231,29 +1230,38 @@ flowchart LR
 
 <!-- ============================================================ -->
 <section id="s16">
-  <h2><span class="num">17</span>確認してほしいこと（実装前）</h2>
-  <p>次の判断事項にお答えいただければ、手順8（実装）に入ります。回答が無い項目は「既定」の欄のとおり進めます。</p>
+  <h2><span class="num">17</span>判断事項（ご回答）と、Windows での確認</h2>
   <div class="tbl"><table>
-    <thead><tr><th>ID</th><th>決めること</th><th>VBA の現状</th><th>推奨</th><th>既定（回答なし）</th></tr></thead>
+    <thead><tr><th>ID</th><th>決めたこと</th><th>ご回答</th><th>0.1.0 での形</th></tr></thead>
     <tbody>
-      <tr><td class="mono">D1</td><td>全体の進め方</td><td>—</td><td>VBA と同じ結果を出すことを合格条件にする。直すと決めたものだけ「意図した差異」として一覧に残す</td><td>推奨どおり</td></tr>
-      <tr><td class="mono">D2</td><td>印刷範囲とページ番号（Q27・Q28）</td><td>印刷範囲が B1:Q29 で2ページ目以降が印刷されない。3ページ目以降も「全 2ページ中2」</td><td><strong>直す。</strong>印刷範囲を最終ページまで広げ、ページ番号を「全 Nページ中 n」にする。セルの転記内容は変わらない</td><td>VBA どおり</td></tr>
-      <tr><td class="mono">D3</td><td>末尾「＋ 安全注意事項」の混入（R1）</td><td>最後の明細の作業手順に混ざる（4冊すべて）</td><td>第1段階は VBA どおりにし、結果画面で該当行に注意を出す。直すなら新書式の「＋安全注意事項」欄（C28）へ移す案を別途相談</td><td>VBA どおり</td></tr>
-      <tr><td class="mono">D4</td><td>誤取得（R2 NO 番号の誤転記、R3 危険度「急」、R4 別行の危険度）</td><td>実出力のとおり誤った値が入る</td><td>VBA どおりにし、結果画面で「作業手順が数字だけの行」「危険度レベルが1文字や見出し語の値」に注意を出す（出力は変えず、手直しの見落としを防ぐ）</td><td>VBA どおり（注意表示なし）</td></tr>
-      <tr><td class="mono">D5</td><td>転記ログのシステム行の上書き（R11）</td><td>「n枚目を自動追加」の行が残らない</td><td><strong>直す。</strong>ログにだけ影響し、帳票は変わらない</td><td>VBA どおり</td></tr>
-      <tr><td class="mono">D6</td><td>出力の形（Q15）</td><td>マクロブックにシートを追加し、保存は利用者任せ</td><td>出力フォルダに新しいブック「転記結果_&lt;旧ブック名&gt;_yyyymmdd_hhmmss.xlsx」（転記結果・転記ログの2シート）を保存し、画面の「Excel で開く」で開く</td><td>推奨どおり</td></tr>
-      <tr><td class="mono">D7</td><td>「シート削除」の Web 版（Q20）</td><td>転記結果・転記ログのシートを一括削除</td><td>出力フォルダの転記結果ファイルを一覧から選んで削除（確認付き）</td><td>推奨どおり</td></tr>
+      <tr><td class="mono">D1</td><td>全体の進め方</td><td>—</td><td>VBA と同じ結果を合格条件にした。違うのは承認済みの直しだけ（テストで確認）</td></tr>
+      <tr><td class="mono">D2</td><td>印刷範囲とページ番号</td><td><span class="pill ok">直す</span></td><td>印刷範囲を最終ページまで（B1:Q52、B1:Q75…）。各ページに「全 Nページ中 n」。セルの転記内容は VBA と同じ</td></tr>
+      <tr><td class="mono">D3</td><td>末尾「＋ 安全注意事項」の混入</td><td>手直し前提</td><td>VBA どおり。画面に注意も出さない（「注意」は結果一覧に手直し候補を出す案でしたが、取りやめ）</td></tr>
+      <tr><td class="mono">D4</td><td>誤取得（NO 番号・危険度「急」）</td><td>手直し前提</td><td>VBA どおり。注意表示なし</td></tr>
+      <tr><td class="mono">D5</td><td>転記ログのシステム行の上書き</td><td><span class="pill ok">直す</span></td><td>「(システム) n枚目を自動追加」の行を残す</td></tr>
+      <tr><td class="mono">D6</td><td>出力の形</td><td><span class="pill ok">承認</span></td><td>出力フォルダに 転記結果_旧ブック名_日時.xlsx（転記結果・転記ログの2シート）。画面の「Excel で開く」</td></tr>
+      <tr><td class="mono">D7</td><td>シート削除の Web 版</td><td><span class="pill ok">承認</span></td><td>転記済みファイルの一覧から選んで削除（VBA と同じ確認文）</td></tr>
+      <tr><td class="mono">—</td><td>画面の印刷プレビュー</td><td>作らない</td><td>作っていない。印刷は開いた Excel から</td></tr>
     </tbody>
   </table></div>
-  <h3>あれば助かるもの（無くても進められます）</h3>
+
+  <h3>0.1.0 でできたこと</h3>
   <ul>
-    <li><strong>Q01</strong> DebugLog / ResetDebugLog / CloseDebugLog の定義モジュール（記録の文言をそろえるため）</li>
-    <li><strong>Q05</strong> 説明書 HTML（作業標準転記_説明書.html）</li>
-    <li><strong>Q04 追加分</strong> ほかのパターンの旧書式と VBA 実出力。「写真」「図」を入れて転記した出力が1冊あると、図形の複製も golden テストにできます</li>
-    <li><strong>Q17</strong> Excel が入っていない PC で使う予定があるか</li>
+    <li><strong>書式変換画面</strong>（VBA frmMode）: 旧書式ブックを「参照…」で共有フォルダから選ぶか、ファイルを落とす。文字列/写真/図・行間（既定は文字列のみ・1行空け）。転記実行と進み具合、結果（Excel で開く・フォルダを開く）、転記ログ、転記済みファイルの一覧と削除、説明書</li>
+    <li><strong>設定画面</strong>: いまの状態（cscript・Excel・原紙のラベル7か所・出力フォルダ）、原紙・出力フォルダ・探し始めるフォルダ・説明書・行間の既定、記録（記録番号・なぜなぜ分析）、この端末</li>
+    <li><strong>基盤</strong>: python-web-tools の起動・停止・待機画面・自動終了・長い処理・記録をそのまま（db-viewer 経由で複製し、業務 DB とログインを外した）</li>
+    <li><strong>テスト 76 件</strong>（Excel 不要）: VBA 実出力4冊との全一致、直しが D2・D5 の3点だけであること、西暦変換表と境界値、ブリッジの受け渡し、画面 API、起動ファイルの文字コード</li>
   </ul>
-  <h3>実装の最初の区切り</h3>
-  <p>ご確認後、最初に「基盤の複製」「転記エンジン」「golden テスト（Excel 無しで回る判定部分）」を excel-format-converter に入れます。ここで4冊とも VBA 実出力と全一致することをテストで示し、その後に Excel ブリッジ（読み・書き）と画面へ進みます。</p>
+
+  <h3>Windows + Excel で確かめてほしいこと</h3>
+  <ol>
+    <li>リポジトリ excel-format-converter のブランチ <code>claude/magical-shannon-zis4ts</code> を PC に置き、<code>Start.vbs</code> で起動する</li>
+    <li>設定「いまの状態」で cscript・Excel・原紙・出力フォルダが「問題なし」になるか</li>
+    <li>書式変換で 7-1-2・7-3-1-1・11-3-1・14-5 を「文字列」だけで転記し、出力ブックを VBA の出力と見比べる（テストと同じ比較を機械でかけたいときは、出力ブックを送ってください）</li>
+    <li>「写真」「図」も入れて1冊転記し、写真・図の数と位置、転記ログの「位置サイズ保持で複製」を見る</li>
+    <li>印刷プレビューで全ページが出るか、ページ番号が「全 Nページ中 n」か</li>
+  </ol>
+  <p>うまく動かないときは、画面に出た記録番号か、設定「記録」の内容を送ってください。</p>
 </section>
 
 
