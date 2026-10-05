@@ -139,7 +139,7 @@ html{scroll-behavior:smooth}
     <li><a href="#s15"><span class="num">16</span>Web画面で困る場面のチェック</a></li>
     <li><a href="#s16"><span class="num">17</span>判断事項と Windows 確認</a></li>
     <li><a href="#s17"><span class="num">18</span>一通りの試験（0.1.2）</a></li>
-    <li><a href="#s18"><span class="num">19</span>Windows で読めなかった件（0.1.3）</a></li>
+    <li><a href="#s18"><span class="num">19</span>Windows で読めなかった件（0.1.3・0.1.4）</a></li>
   </ol>
 </nav>
 
@@ -150,8 +150,8 @@ html{scroll-behavior:smooth}
   <p class="sub">旧書式の作業標準書（Excel）を新書式 Z512-R01 の原紙へ転記する VBA の全体像、残すべき業務ルール、不明点、Python Web 化の方針案</p>
   <div class="meta">
     <span>解析対象: frmMode.frm / frmMode.frx / modJisTransfer.bas / ExportSheet.bas / 【◇】汎用.bas</span>
-    <span>更新: 2026-10-05（0.1.3 Windows で旧書式を読めなかった件）</span>
-    <span>状態: <strong>0.1.3</strong>（excel-format-converter ブランチ claude/magical-shannon-zis4ts）。画面の通し試験 29/29・Python の試験 102 件（Excel ブリッジを Wine で最後まで動かす試験を含む）が合格。判定は VBA 実出力4冊と全一致。<strong>Excel を動かす部分は Windows での確認待ち</strong></span>
+    <span>更新: 2026-10-05（0.1.4 原因が分かった: Microsoft Store 版 Python の AppData 振り替え）</span>
+    <span>状態: <strong>0.1.4</strong>（excel-format-converter ブランチ claude/magical-shannon-zis4ts）。画面の通し試験 29/29・Python の試験 109 件（Excel ブリッジを Wine で最後まで動かす試験を含む）が合格。判定は VBA 実出力4冊と全一致。<strong>Excel を動かす部分は Windows での確認待ち</strong></span>
   </div>
 </header>
 
@@ -1357,7 +1357,11 @@ flowchart LR
 </section>
 
 <section id="s18">
-  <h2><span class="num">19</span>Windows で旧書式を読めなかった件（0.1.3）</h2>
+  <h2><span class="num">19</span>Windows で旧書式を読めなかった件（0.1.3・0.1.4）</h2>
+  <div class="callout ok">
+    <p><strong>原因が分かりました（0.1.4）:</strong> 0.1.3 で画面に出た「script error at create …\work\read_…\book.tsv（76: パスが見つかりません。）」から。<strong>Microsoft Store 版の Python</strong> は、AppData への書き込みを自分専用の場所（<code>…\AppData\Local\Packages\PythonSoftwareFoundation.Python…\LocalCache\Local\…</code>）へ振り替えます。Python からは元の場所に見えますが、cscript や Excel からは見えないため、作業フォルダに結果を書けませんでした。0.1.2 までの「[Errno 2] … book.tsv」も同じ原因です（当時は cscript が終了コード 0 で終わっていて理由が見えなかった）。</p>
+    <p><strong>直し:</strong> cscript・Excel・エクスプローラーに渡すパスを、<code>os.path.realpath</code> で実際の場所に直してから渡します（作業ファイル・送られたブック・計画・原紙・出力・「Excel で開く」「フォルダを開く」）。Store 版でない Python ではパスは変わりません。設定「いまの状態」に Python の行を足し、Store 版か、振り替え先がどこかを出します。</p>
+  </div>
   <div class="callout ng">
     <p><strong>起きたこと:</strong> 書式変換が「[Errno 2] No such file or directory: …\work\read_…\book.tsv」で失敗。Excel を動かすスクリプト（bridge.vbs）が、旧書式を読んだ結果のファイルを書かずに終わっていた。</p>
   </div>
@@ -1367,7 +1371,7 @@ flowchart LR
     <thead><tr><th>こと</th><th>確かさ</th><th>0.1.3 での手当て</th></tr></thead>
     <tbody>
       <tr><td>bridge.vbs の書体の読み取りで、変数 <code>b</code> が関数 <code>B</code> を隠していた（VBScript は大文字と小文字を区別しない）。旧書式の最初の文字のセルで必ず止まる</td><td><span class="pill ng">確実な誤り</span></td><td>名前を変えた。偽の Excel で動かす試験で、元に戻すと「read sheet 1 row 1 col 5」で止まることを確かめた</td></tr>
-      <tr><td>利用者の PC では、結果のファイル自体が作られていなかった（上の誤りより手前で止まっている）</td><td><span class="pill warn">理由は未確定</span></td><td>開発環境では再現できない。次に失敗したら理由が画面に出るようにした（下）</td></tr>
+      <tr><td>利用者の PC では、結果のファイル自体が作られていなかった（上の誤りより手前で止まっている）</td><td><span class="pill ng">0.1.4 で判明</span></td><td>Store 版 Python の AppData 振り替え。実際の場所を渡すように直した（上の囲み）</td></tr>
       <tr><td>cscript が結果を書かずに終わると、Python の「ファイルが無い」だけが出て理由が分からなかった</td><td><span class="pill ng">確実な不足</span></td><td>終了コード・最後に通った段階・cscript の出力を画面に出す。途中のエラーは止まった場所（シート・行・列、計画の何行目）と終了コード 9</td></tr>
       <tr><td>.vbs の関連付けや cscript の既定（エラーを出さない設定）が変えられている PC</td><td><span class="pill prv">備え</span></td><td>cscript を <code>//E:vbscript //I</code> で起動</td></tr>
       <tr><td>プリンターの無い PC で Excel が印刷範囲の設定を断ると、転記全体が止まる</td><td><span class="pill prv">備え</span></td><td>保存まで進めて、記録に注意を残す</td></tr>
@@ -1386,7 +1390,8 @@ flowchart LR
 
   <h3>次に試すときに見てほしいこと</h3>
   <ol>
-    <li>同じブランチから 0.1.3 を取り直す（画面の左上の版が <code>VER0.1.3</code> になっていること）</li>
+    <li>同じブランチから 0.1.4 を取り直す（画面の左上の版が <code>VER0.1.4</code> になっていること）</li>
+    <li>設定「いまの状態」の Python の行に「（Microsoft Store 版）」と、作業フォルダの実際の場所が出ているか見る</li>
     <li>7-1-2_押し加工品段替え作業.xls を同じように転記する</li>
     <li>失敗したら、画面の赤い欄の文をそのまま送ってください。たとえば次のどれかが出ます
       <ul>
@@ -1398,6 +1403,6 @@ flowchart LR
   </ol>
 </section>
 
-<footer>作業標準転記（VBA）解析報告 / 2026-10-05（0.1.3）/ 解析対象 VBA 5 ファイル・3,147 行、原紙1冊、旧書式4冊、VBA 実出力4冊</footer>
+<footer>作業標準転記（VBA）解析報告 / 2026-10-05（0.1.4）/ 解析対象 VBA 5 ファイル・3,147 行、原紙1冊、旧書式4冊、VBA 実出力4冊</footer>
 </main>
 </div>
