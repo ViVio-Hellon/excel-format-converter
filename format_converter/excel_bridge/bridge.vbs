@@ -16,11 +16,21 @@
 '   M <TAB> r1 <TAB> c1 <TAB> r2 <TAB> c2
 '   P <TAB> index <TAB> name <TAB> type <TAB> top <TAB> left <TAB> visible(1/0)
 '   END <TAB> sheet count   (last line; missing = the read did not finish)
+' apply result lines: shape <TAB> ref <TAB> ok|copy|paste <TAB> err <TAB> text / warn <TAB> what <TAB> err <TAB> text /
+'   done <TAB> saved path (last line)
 '   kind: s=string n=number d=date b=boolean x=error e=no value (formatted only)
 '   text: CStr(Range.Value) as VBA would see it (error cells use Range.Text)
 '
+' Exit codes: 0 ok, 2 usage, 3 file not found, 4 no Excel, 5 cannot open a book, 6 no template sheet,
+' 7 bad plan line, 8 shape without old book, 9 a script error (the message names the step).
+' Progress goes to stdout as "step <TAB> name" so Python can say where a run stopped.
+'
 ' This file is ASCII only on purpose: WSH reads .vbs in the system ANSI code page.
 ' Every Japanese word (sheet names, log text) comes from the plan file.
+'
+' tests/test_bridge_vbs_run.py runs this file under Wine with a fake Excel written in VBScript
+' (tests/vbs/fake_excel.vbs). Collections are read with an explicit .Item(...) (the same thing
+' in Excel) because Wine's VBScript cannot pass an index through to a script class's default member.
 Option Explicit
 
 Const xlSheetVisible = -1
@@ -31,26 +41,53 @@ Dim args: Set args = WScript.Arguments
 Dim xl
 ' apply state
 Dim outWb, outWs, logWs, tplWs, oldWb, keepSystem, logRow, results, sheetOut, sheetLog, sheetTpl, shapeState
-If args.Count < 1 Then Fail 2, "usage: bridge.vbs read <book> <out.tsv> | apply <plan> <template> <old|-> <out.xlsx> <result.tsv>"
+' where the run is now (named in the error message when a script error stops it)
+Dim stepName: stepName = "start"
 
-Select Case LCase(args(0))
-  Case "read"
-    If args.Count < 3 Then Fail 2, "read needs <book> <out.tsv>"
-    StartExcel
-    DoRead args(1), args(2)
-    StopExcel
-  Case "apply"
-    If args.Count < 6 Then Fail 2, "apply needs <plan> <template> <old|-> <out.xlsx> <result.tsv>"
-    StartExcel
-    DoApply args(1), args(2), args(3), args(4), args(5)
-    StopExcel
-  Case Else
-    Fail 2, "unknown mode: " & args(0)
-End Select
+Main
 WScript.Quit 0
+
+Sub Main()
+  If args.Count < 1 Then Fail 2, "usage: bridge.vbs read <book> <out.tsv> | apply <plan> <template> <old|-> <out.xlsx> <result.tsv>"
+  Dim mode: mode = LCase(args(0))
+  Select Case mode
+    Case "read"
+      If args.Count < 3 Then Fail 2, "read needs <book> <out.tsv>"
+    Case "apply"
+      If args.Count < 6 Then Fail 2, "apply needs <plan> <template> <old|-> <out.xlsx> <result.tsv>"
+    Case Else
+      Fail 2, "unknown mode: " & args(0)
+  End Select
+  Progress "start " & mode
+  ' a script error inside a mode must not end with exit code 0 and no output (cscript may do
+  ' exactly that): catch it here, name the step, close Excel and exit 9
+  On Error Resume Next
+  StartExcel
+  If Err.Number = 0 Then
+    If mode = "read" Then
+      DoRead args(1), args(2)
+    Else
+      DoApply args(1), args(2), args(3), args(4), args(5)
+    End If
+  End If
+  If Err.Number <> 0 Then
+    Dim n, d: n = Err.Number: d = Err.Description
+    On Error GoTo 0
+    Fail 9, "script error at " & stepName & " (" & n & ": " & d & ")"
+  End If
+  On Error GoTo 0
+  StopExcel
+  Progress "done"
+End Sub
+
+Sub Progress(name)
+  stepName = name
+  WScript.Echo "step" & vbTab & name
+End Sub
 
 ' ------------------------------------------------------------------ Excel
 Sub StartExcel()
+  Progress "start excel"
   On Error Resume Next
   Set xl = CreateObject("Excel.Application")
   If Err.Number <> 0 Then Fail 4, "Excel could not be started (" & Err.Number & ": " & Err.Description & ")"
@@ -66,9 +103,9 @@ End Sub
 
 Sub StopExcel()
   On Error Resume Next
-  Dim wb
-  For Each wb In xl.Workbooks
-    wb.Close False
+  Dim i
+  For i = xl.Workbooks.Count To 1 Step -1
+    xl.Workbooks.Item(i).Close False
   Next
   xl.Quit
   Set xl = Nothing
@@ -83,6 +120,7 @@ Sub Fail(code, msg)
 End Sub
 
 Function OpenBook(path, readOnly)
+  Progress "open " & path
   If Not fso.FileExists(path) Then Fail 3, "file not found: " & path
   On Error Resume Next
   Set OpenBook = xl.Workbooks.Open(path, 0, readOnly)
@@ -93,13 +131,15 @@ End Function
 ' ------------------------------------------------------------------ read
 Sub DoRead(bookPath, outPath)
   Dim wb: Set wb = OpenBook(bookPath, True)
+  Progress "create " & outPath
   Dim f: Set f = fso.CreateTextFile(outPath, True, True)
   Dim ws, i
-  i = 0
-  For Each ws In wb.Worksheets
-    i = i + 1
+  For i = 1 To wb.Worksheets.Count
+    Set ws = wb.Worksheets.Item(i)
+    Progress "read sheet " & i
     DumpSheet f, ws, i
   Next
+  i = wb.Worksheets.Count
   ' end marker: Python treats a file without it as a failed read (cscript may exit 0 on a script error)
   f.WriteLine "END" & vbTab & i
   f.Close
@@ -122,6 +162,7 @@ Sub DumpSheet(f, ws, idx)
   Dim r, c, cell, v, kind, text
   For r = r1 To r2
     For c = c1 To c2
+      stepName = "read sheet " & idx & " row " & r & " col " & c
       If oneCell Then v = vals Else v = vals(r - r1 + 1, c - c1 + 1)
       Set cell = ws.Cells(r, c)
       kind = KindOf(v)
@@ -139,9 +180,9 @@ Sub DumpSheet(f, ws, idx)
     Next
   Next
   Dim shp, k
-  k = 0
-  For Each shp In ws.Shapes
-    k = k + 1
+  For k = 1 To ws.Shapes.Count
+    stepName = "read sheet " & idx & " shape " & k
+    Set shp = ws.Shapes.Item(k)
     f.WriteLine Join(Array("P", k, Esc(shp.Name), shp.Type, NumText(shp.Top), NumText(shp.Left), B(shp.Visible)), vbTab)
   Next
 End Sub
@@ -159,31 +200,33 @@ End Function
 
 Function HasFormat(cell)
   ' a blank cell only matters when its font differs from the default (R14)
-  Dim b, c
-  b = cell.Font.Bold: c = cell.Font.Color
+  ' (no local may be called b: VBScript ignores case, so it would hide the function B)
+  Dim fb, fc
+  fb = cell.Font.Bold: fc = cell.Font.Color
   HasFormat = True
-  If Not IsNull(b) And Not IsNull(c) Then
-    If b = False And c = 0 Then HasFormat = False
+  If Not IsNull(fb) And Not IsNull(fc) Then
+    If fb = False And fc = 0 Then HasFormat = False
   End If
 End Function
 
 Function FontBold(cell)
-  Dim b: b = cell.Font.Bold
-  If IsNull(b) Then FontBold = "" Else FontBold = B(b)
+  Dim fb: fb = cell.Font.Bold
+  If IsNull(fb) Then FontBold = "" Else FontBold = B(fb)
 End Function
 
 Function FontColor(cell)
-  Dim c: c = cell.Font.Color
-  If IsNull(c) Then
+  Dim fc: fc = cell.Font.Color
+  If IsNull(fc) Then
     FontColor = ""
   Else
-    c = CLng(c)
-    FontColor = Hex2(c And 255) & Hex2((c \ 256) And 255) & Hex2((c \ 65536) And 255)
+    fc = CLng(fc)
+    FontColor = Hex2(fc And 255) & Hex2((fc \ 256) And 255) & Hex2((fc \ 65536) And 255)
   End If
 End Function
 
 ' ------------------------------------------------------------------ apply
 Sub DoApply(planPath, tplPath, oldPath, outPath, resultPath)
+  Progress "read plan"
   Dim lines: lines = ReadLines(planPath)
   Set results = fso.CreateTextFile(resultPath, True, True)
   Set shapeState = CreateObject("Scripting.Dictionary")
@@ -203,27 +246,37 @@ Sub DoApply(planPath, tplPath, oldPath, outPath, resultPath)
   Next
   Dim tplWb: Set tplWb = OpenBook(tplPath, True)
   On Error Resume Next
-  Set tplWs = tplWb.Worksheets(sheetTpl)
+  Set tplWs = tplWb.Worksheets.Item(sheetTpl)
   If Err.Number <> 0 Then Fail 6, "template sheet not found"
   On Error GoTo 0
   If oldPath <> "-" Then Set oldWb = OpenBook(oldPath, True)
 
   ' Worksheet.Copy without arguments makes a new workbook holding the copy
+  Progress "copy template"
   tplWs.Copy
   Set outWb = xl.ActiveWorkbook
-  Set outWs = outWb.Worksheets(1)
+  Set outWs = outWb.Worksheets.Item(1)
   outWs.Name = sheetOut
   If outWs.Visible <> xlSheetVisible Then outWs.Visible = xlSheetVisible
   If outWs.ProtectContents Then outWs.Unprotect
   Set logWs = outWb.Worksheets.Add(, outWs)
   logWs.Name = sheetLog
 
+  Progress "run plan"
   For i = 0 To UBound(lines)
-    If Len(lines(i)) > 0 Then RunOp Split(lines(i), vbTab)
+    If Len(lines(i)) > 0 Then
+      stepName = "plan line " & (i + 1) & " (" & Left(lines(i), 40) & ")"
+      RunOp Split(lines(i), vbTab)
+    End If
   Next
 
   outWs.Activate
+  ' cosmetic only: a hidden Excel may refuse Select
+  On Error Resume Next
   outWs.Range("A1").Select
+  Err.Clear
+  On Error GoTo 0
+  Progress "save " & outPath
   If fso.FileExists(outPath) Then fso.DeleteFile outPath, True
   ' 51 = xlOpenXMLWorkbook (.xlsx)
   outWb.SaveAs outPath, 51
@@ -246,10 +299,10 @@ Sub RunOp(p)
     Case "start"
       Dim lastRow
       lastRow = outWs.UsedRange.Rows.Count + outWs.UsedRange.Row - 1
-      If lastRow >= CLng(p(1)) Then outWs.Rows(p(1) & ":" & lastRow).Delete
+      If lastRow >= CLng(p(1)) Then outWs.Range(p(1) & ":" & lastRow).Delete
       If p(2) <> "" Then ClearArea CLng(p(2)), CLng(p(3))
     Case "page"
-      tplWs.Rows(p(5) & ":" & p(6)).Copy outWs.Rows(CLng(p(2)))
+      tplWs.Range(p(5) & ":" & p(6)).Copy outWs.Range(p(2) & ":" & p(2))
       ' the template copy may already carry this break; a duplicate must not stop the run
       On Error Resume Next
       outWs.HPageBreaks.Add outWs.Cells(CLng(p(2)), 1)
@@ -275,17 +328,23 @@ Sub RunOp(p)
     Case "log"
       WriteLog p
     Case "printarea"
+      ' print settings must not stop a transfer (Excel may refuse PageSetup on a PC without a printer):
+      ' report it and go on
+      On Error Resume Next
       outWs.PageSetup.PrintArea = p(1)
+      If Err.Number <> 0 Then results.WriteLine Join(Array("warn", "printarea", Err.Number, Esc(Err.Description)), vbTab)
+      Err.Clear
+      On Error GoTo 0
     Case Else
       Fail 7, "unknown plan line: " & p(0)
   End Select
 End Sub
 
 Sub ClearArea(rowFrom, rowTo)
-  outWs.Rows(rowFrom & ":" & rowTo).ClearContents
+  outWs.Range(rowFrom & ":" & rowTo).ClearContents
   Dim i, shp
   For i = outWs.Shapes.Count To 1 Step -1
-    Set shp = outWs.Shapes(i)
+    Set shp = outWs.Shapes.Item(i)
     If shp.Type <> msoComment Then
       If shp.TopLeftCell.Row >= rowFrom And shp.TopLeftCell.Row <= rowTo Then shp.Delete
     End If
@@ -305,6 +364,8 @@ Sub WriteCell(addr, vtype, value, hasFont, bold, color)
     rng.Font.Name = "Meiryo UI"
     If bold <> "" Then rng.Font.Bold = (bold = "1")
     If color <> "" Then rng.Font.Color = RGB(CLng("&H" & Mid(color, 1, 2)), CLng("&H" & Mid(color, 3, 2)), CLng("&H" & Mid(color, 5, 2)))
+    ' a font that cannot be set is skipped (as before); leave no error behind for Main to see
+    Err.Clear
     On Error GoTo 0
   End If
 End Sub
@@ -315,8 +376,8 @@ Sub CopyShape(p)
   Dim src, shp, shpNew, n, d
   If oldWb Is Nothing Then Fail 8, "shape copy needs the old book"
   On Error Resume Next
-  Set src = oldWb.Worksheets(Unesc(p(2)))
-  Set shp = src.Shapes(CLng(p(3)))
+  Set src = oldWb.Worksheets.Item(Unesc(p(2)))
+  Set shp = src.Shapes.Item(CLng(p(3)))
   Err.Clear
   shp.Copy
   If Err.Number <> 0 Then
@@ -337,7 +398,7 @@ Sub CopyShape(p)
     Exit Sub
   End If
   On Error GoTo 0
-  Set shpNew = outWs.Shapes(outWs.Shapes.Count)
+  Set shpNew = outWs.Shapes.Item(outWs.Shapes.Count)
   shpNew.Top = outWs.Cells(CLng(p(4)), 1).Top + CDbl(p(5))
   shpNew.Left = CDbl(p(6))
   shapeState(ref) = "ok"
@@ -376,6 +437,7 @@ Function ReadLines(path)
   Dim f: Set f = fso.OpenTextFile(path, 1, False, -1)
   Dim t: t = f.ReadAll
   f.Close
+  If Left(t, 1) = ChrW(&HFEFF) Then t = Mid(t, 2)
   t = Replace(t, vbCrLf, vbLf)
   ReadLines = Split(t, vbLf)
 End Function

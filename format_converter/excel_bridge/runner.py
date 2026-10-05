@@ -56,23 +56,53 @@ def _decode(data: bytes) -> str:
     return data.decode("utf-8", "replace").strip()
 
 
-def _run(args: list[str], what: str, timeout_sec: float) -> None:
-    cmd = [cscript_path(), "//nologo", str(BRIDGE_VBS), *args]
+@dataclass
+class RunOutput:
+    """cscript の終わり方。結果ファイルが無いときに、画面へ出す手がかりを作る。"""
+    returncode: int
+    stdout: str
+    stderr: str
+
+    @property
+    def steps(self) -> list[str]:
+        """bridge.vbs が標準出力に書く「step <TAB> 段階」の段階名(通った順)。"""
+        return [ln.split("\t", 1)[1] for ln in self.stdout.splitlines() if ln.startswith("step\t")]
+
+    def diagnosis(self) -> str:
+        """どこまで進んで、cscript が何を言ったか(画面と記録に出す)。"""
+        lines = [f"終了コード {self.returncode}"]
+        if self.steps:
+            lines.append(f"最後に通った段階: {self.steps[-1]}")
+        else:
+            lines.append("bridge.vbs が1行も動いていません(cscript がスクリプトを実行していません)。"
+                         "この PC で VBScript(.vbs)が動くか確かめてください。")
+        other = [ln for ln in self.stdout.splitlines() if ln.strip() and not ln.startswith("step\t")]
+        said = "\n".join([self.stderr.strip(), *other]).strip()
+        if said:
+            lines.append("cscript の出力: " + said[-800:])
+        return "\n".join(lines)
+
+
+def _run(args: list[str], what: str, timeout_sec: float) -> RunOutput:
+    # //E:vbscript: .vbs の関連付けが変えられていても VBScript で動かす
+    # //I: 既定が //B(エラーを出さない)に変えられていても、エラーと進み具合を出させる
+    cmd = [cscript_path(), "//nologo", "//E:vbscript", "//I", str(BRIDGE_VBS), *args]
     log.info("Excel ブリッジ(%s): %s", what, " ".join(cmd))
     try:
-        proc = subprocess.run(cmd, capture_output=True, timeout=timeout_sec,
+        proc = subprocess.run(cmd, capture_output=True, stdin=subprocess.DEVNULL, timeout=timeout_sec,
                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except subprocess.TimeoutExpired:
         raise BridgeError(f"{what}が {timeout_sec:.0f} 秒で終わりませんでした。"
                           "Excel が確認の窓を出して止まっていないか、タスクマネージャーで確かめてください。") from None
-    if proc.returncode == 0 and proc.stderr:
-        log.warning("Excel ブリッジ(%s)の標準エラー: %s", what, _decode(proc.stderr))
+    out = RunOutput(proc.returncode, _decode(proc.stdout), _decode(proc.stderr))
+    log.info("Excel ブリッジ(%s)の終わり方: %s", what, out.diagnosis().replace("\n", " / "))
     if proc.returncode != 0:
-        err = _decode(proc.stderr) or _decode(proc.stdout)
         hint = {3: "ファイルが見つかりません。", 4: "Excel を起動できませんでした。Excel が入っているか確かめてください。",
                 5: "ブックを開けませんでした。ほかの人が開いていないか、壊れていないかを確かめてください。",
-                6: f"原紙にシート「{rules.SHEET_TPL}」がありません。"}.get(proc.returncode, "")
-        raise BridgeError(f"{what}に失敗しました(終了コード {proc.returncode})。{hint}\n{err}")
+                6: f"原紙にシート「{rules.SHEET_TPL}」がありません。",
+                9: "Excel ブリッジのスクリプトが途中で止まりました。"}.get(proc.returncode, "")
+        raise BridgeError(f"{what}に失敗しました(終了コード {proc.returncode})。{hint}\n{out.diagnosis()}")
+    return out
 
 
 # ------------------------------------------------------------------ 受け渡しの書式
@@ -133,8 +163,7 @@ def parse_read_output(path: Path, source: str = "") -> dict[str, Any]:
             cur["shapes"].append({"index": int(p[1]), "name": unesc(p[2]), "type": int(p[3]),
                                   "top": float(p[4]), "left": float(p[5]), "visible": p[6] == "1"})
     if not finished:
-        raise BridgeError("旧書式ブックの読み取りが最後まで終わりませんでした(Excel 側で止まりました)。"
-                          "記録の詳しいログを確かめてください。")
+        raise BridgeError("旧書式ブックの読み取りが最後まで終わりませんでした(Excel 側で止まりました)。")
     return {"source": source, "sheets": sheets}
 
 
@@ -203,6 +232,7 @@ class ApplyResult:
     saved: Optional[Path] = None
     shapes: dict[int, str] = field(default_factory=dict)            # ref → ok / copy / paste
     shape_errors: dict[int, str] = field(default_factory=dict)
+    warnings: list[str] = field(default_factory=list)              # 転記は続けたが Excel が断ったこと
 
 
 def parse_apply_result(path: Path) -> ApplyResult:
@@ -213,6 +243,8 @@ def parse_apply_result(path: Path) -> ApplyResult:
             res.shapes[int(p[1])] = p[2]
             if p[2] != "ok":
                 res.shape_errors[int(p[1])] = f"{p[3]}: {unesc(p[4])}"
+        elif p[0] == "warn":
+            res.warnings.append(f"{p[1]}: {p[2]} {unesc(p[3])}")
         elif p[0] == "done":
             res.saved = Path(unesc(p[1]))
     return res
@@ -225,8 +257,14 @@ def read_book(path: Path, *, timeout_sec: float = config.BRIDGE_TIMEOUT_SEC) -> 
     config.WORK_DIR.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=config.WORK_DIR, prefix="read_") as tmp:
         out = Path(tmp) / "book.tsv"
-        _run(["read", str(path), str(out)], "旧書式ブックの読み取り", timeout_sec)
-        return book_from_dict(parse_read_output(out, path.name))
+        ran = _run(["read", str(path), str(out)], "旧書式ブックの読み取り", timeout_sec)
+        if not out.is_file():
+            raise BridgeError("旧書式ブックの読み取りが、結果を書かずに終わりました。\n" + ran.diagnosis())
+        try:
+            data = parse_read_output(out, path.name)
+        except BridgeError as exc:
+            raise BridgeError(f"{exc}\n{ran.diagnosis()}") from None
+        return book_from_dict(data)
 
 
 def apply_plan(plan: Plan, template: Path, old_book: Optional[Path], out_path: Path, *,
@@ -236,11 +274,11 @@ def apply_plan(plan: Plan, template: Path, old_book: Optional[Path], out_path: P
     with tempfile.TemporaryDirectory(dir=config.WORK_DIR, prefix="apply_") as tmp:
         plan_file = write_plan(plan, Path(tmp) / "plan.tsv")
         result_file = Path(tmp) / "result.tsv"
-        _run(["apply", str(plan_file), str(template), str(old_book) if old_book else "-", str(out_path),
-              str(result_file)], "新書式への書き込み", timeout_sec)
-        res = parse_apply_result(result_file)
+        ran = _run(["apply", str(plan_file), str(template), str(old_book) if old_book else "-", str(out_path),
+                    str(result_file)], "新書式への書き込み", timeout_sec)
+        res = parse_apply_result(result_file) if result_file.is_file() else ApplyResult()
     if res.saved is None:
-        raise BridgeError("新書式への書き込みが最後まで終わりませんでした。")
+        raise BridgeError("新書式への書き込みが最後まで終わりませんでした。\n" + ran.diagnosis())
     return res
 
 

@@ -7,7 +7,8 @@ Excel の入っていない開発環境で、画面の操作を最後(結果・�
 
 差し替えるのは Excel を動かす2か所だけ(`excel_bridge.runner`):
 - read_book: ファイル名に分類No(7-1-2 / 7-3-1-1 / 11-3-1 / 14-5)が入っていれば
-  tests/golden/grids の格子を返す。入っていなければ「開けません」
+  tests/golden/grids の格子を返す。入っていなければ「開けません」。名前に noscript が入っていれば、
+  本物の read_book に「cscript が何も動かさず終了コード 0 で終わった」を渡す(画面に出る手がかりを見る)
 - apply_plan: 配置計画を原紙の模型に当て(tests/sheet_replay.py)、値だけの .xlsx を保存する。
   写真・図は全部「成功」とする
 環境変数 FAKE_EXCEL_DELAY(秒)で、それぞれに待ち時間を入れられる(進み具合の表示を見るため)。
@@ -37,8 +38,18 @@ CODES = ("7-3-1-1", "11-3-1", "7-1-2", "14-5")
 DELAY = float(os.environ.get("FAKE_EXCEL_DELAY", "0.5"))
 
 
+_REAL_READ_BOOK = runner.read_book
+NO_SCRIPT_STDERR = "入力エラー: 拡張子 \".vbs\" のスクリプト エンジンがありません。"
+
+
 def fake_read_book(path: Path, **_kw):
     time.sleep(DELAY)
+    if "noscript" in Path(path).name:
+        from unittest import mock
+        done = mock.Mock(returncode=0, stdout=b"", stderr=NO_SCRIPT_STDERR.encode("cp932"))
+        with mock.patch.object(runner, "cscript_path", return_value="cscript.exe"), \
+                mock.patch.object(runner.subprocess, "run", return_value=done):
+            return _REAL_READ_BOOK(Path(path))
     if not Path(path).is_file():
         raise runner.BridgeError(f"アクセス許可がないか、ファイルが存在しないため参照できません。\n{path}")
     for code in CODES:

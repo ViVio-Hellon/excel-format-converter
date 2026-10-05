@@ -80,7 +80,7 @@
   <section class="card" id="resultCard" hidden>
     <header>
       <i class="ib ib--sm ib--ok" aria-hidden="true">果</i>
-      <h3>転記が完了しました</h3>
+      <h3 id="resultTitle">転記が完了しました</h3>
       <span class="eyebrow" id="resultSource"></span>
     </header>
     <div class="pad">
@@ -149,6 +149,8 @@
   .logtable td, .logtable th, .outtable td, .outtable th { text-align:left !important; vertical-align:top; }
   .outtable td.t { font-family:var(--mono); white-space:nowrap; color:var(--muted); }
   #jobCard, #resultCard { margin-bottom:12px; }
+  /* 失敗の理由は「何が・どこまで・cscript が何と言ったか」の行に分けて出る */
+  #jobResult { white-space:pre-line; }
   .draft > summary { cursor:pointer; color:var(--muted); padding:6px 0; }
 </style>
 {% endblock %}

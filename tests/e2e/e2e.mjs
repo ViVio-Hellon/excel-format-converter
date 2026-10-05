@@ -203,6 +203,21 @@ await check("C12", "読めないブック → 失敗の理由が画面に出る"
   expect(job.state === "失敗" && job.result.includes("ブックを開けませんでした"), `${job.state} ${job.result}`);
   return job.result;
 });
+await check("C12b", "cscript が何も書かずに終わった → 段階と cscript の出力が画面に出る", async () => {
+  await page.fill("#source", path.join(work, "noscript.xls"));
+  await page.click("#run");
+  const job = await waitJobDone("noscript.xls");
+  await waitIdle();
+  expect(job.state === "失敗", job.state);
+  for (const want of ["結果を書かずに終わりました", "終了コード 0", "1行も動いていません", "スクリプト エンジンがありません"]) {
+    expect(job.result.includes(want), `「${want}」がない: ${job.result}`);
+  }
+  expect(!job.result.includes("Errno"), job.result);
+  const title = await page.textContent("#resultTitle");
+  expect(title.includes("前回"), `失敗のあとも結果欄が「${title}」`);
+  await page.screenshot({ path: path.join(out, "C12b_noscript.png"), fullPage: true });
+  return job.result.replace(/\n/g, " / ");
+});
 await check("C13", "写真・図も選んで転記(11-3-1)、行間「空けなし」", async () => {
   await page.check("#doPhoto"); await page.check("#doShape");
   await page.selectOption("#pitch", { label: "空けなし" });
@@ -213,6 +228,7 @@ await check("C13", "写真・図も選んで転記(11-3-1)、行間「空けな�
   await page.uncheck("#doPhoto"); await page.uncheck("#doShape");
   await page.selectOption("#pitch", { label: "1行空け" });
   expect(job.state === "完了", job.result);
+  await page.waitForFunction(() => document.getElementById("resultTitle").textContent === "転記が完了しました");
   return job.result;
 });
 await check("C14", "Excel で開く・出力フォルダを開く(Windows だけ出す)", async () => {

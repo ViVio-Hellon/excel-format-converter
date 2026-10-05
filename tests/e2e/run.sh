@@ -14,6 +14,7 @@ export NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost FAKE_EXCEL_DELA
 for c in 7-1-2 7-3-1-1 11-3-1 14-5; do cp "$ROOT/analysis/fixtures/old/$c.xls" "$WORK/"; done
 cp "$ROOT/analysis/fixtures/old/7-1-2.xls" "$WORK/7-1-2_押し加工品段替え作業.xls"
 cp "$ROOT/analysis/fixtures/old/7-1-2.xls" "$WORK/unknown.xls"
+cp "$ROOT/analysis/fixtures/old/7-1-2.xls" "$WORK/noscript.xls"
 echo "memo" > "$WORK/memo.txt"
 cp "$ROOT/templates_xlsx/原紙_作業標準.xlsx" "$WORK/原紙_コピー.xlsx"
 echo "<html><body>説明書</body></html>" > "$WORK/説明書.html"

@@ -48,9 +48,17 @@ async function run() {
   } catch (err) { toastError(err); }
 }
 
+// 直近の転記が失敗したときは、下の結果欄が「その転記の結果」に見えないようにする
+let latestFailed = false;
+function renderResultTitle() {
+  el.resultTitle.textContent = latestFailed ? "前回うまくいった転記の結果" : "転記が完了しました";
+}
+
 function showJob(job) {
   const mine = job && job.kind === "convert";
   el.jobCard.hidden = !mine;
+  latestFailed = !!(mine && !job.running && !job.ok);
+  renderResultTitle();
   if (!mine) return;
   el.jobLabel.textContent = job.label;
   el.jobState.className = `job__state st st--${job.state_kind}`;
@@ -240,7 +248,7 @@ function startDrop() {
 export function start(first) {
   for (const id of ["source", "browseSource", "sourceFile", "drop", "dropName", "doText", "doPhoto", "doShape", "pitch",
                     "run", "manual", "outDirText", "jobCard", "jobLabel", "jobState", "jobPct", "jobBar", "jobMessage",
-                    "jobResult", "resultCard", "resultSource", "resultSummary", "openResult", "openFolder", "logCount",
+                    "jobResult", "resultCard", "resultTitle", "resultSource", "resultSummary", "openResult", "openFolder", "logCount",
                     "logRows", "outRows", "outEmpty", "deleteOutputs"]) {
     el[id] = document.getElementById(id);
   }

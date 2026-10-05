@@ -96,6 +96,8 @@ def convert(source: Path, template: Path, out_dir: Path, options: Options,
     res = runner.apply_plan(plan, template, source if need_old else None, out)
     for ref, err in res.shape_errors.items():
         log.warning("[図形複製][警告] ref=%s %s", ref, err)
+    for w in res.warnings:
+        log.warning("[Excel][警告] 転記は続けました: %s", w)
     progress(95, "転記ログをまとめています")
     rows = plan.log.rows(shape_texts(plan, res.shapes))
     result = ConvertResult(

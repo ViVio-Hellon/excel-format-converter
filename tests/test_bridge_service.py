@@ -111,6 +111,66 @@ class PlanLinesTest(unittest.TestCase):
         self.assertNotIn(b"\n", raw.replace(b"\r\n", b""))
 
 
+class CscriptEndingTest(unittest.TestCase):
+    """cscript が結果を書かずに終わったとき、画面に手がかり(終了コード・段階・cscript の出力)が出るか。
+
+    0.1.2 までは「[Errno 2] No such file or directory: ...book.tsv」とだけ出ていた。
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.book = Path(self.tmp.name) / "7-1-2_押し加工品段替え作業.xls"
+        self.book.write_bytes(b"old book")
+        self.calls = []
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def run_read(self, returncode: int, stdout: str, stderr: str, write: str = ""):
+        def fake_run(cmd, **kw):
+            self.calls.append((cmd, kw))
+            if write:
+                Path(cmd[-1]).write_text(write, encoding="utf-8")
+            return mock.Mock(returncode=returncode, stdout=stdout.encode("cp932"), stderr=stderr.encode("cp932"))
+        with mock.patch.object(runner, "cscript_path", return_value="cscript.exe"), \
+                mock.patch.object(runner.subprocess, "run", side_effect=fake_run):
+            with self.assertRaises(runner.BridgeError) as cm:
+                runner.read_book(self.book)
+        return str(cm.exception)
+
+    def test_script_never_started(self):
+        msg = self.run_read(0, "", "入力エラー: 拡張子 \".vbs\" のスクリプト エンジンがありません。")
+        self.assertIn("結果を書かずに終わりました", msg)
+        self.assertIn("1行も動いていません", msg)
+        self.assertIn("スクリプト エンジンがありません", msg)
+        self.assertNotIn("Errno", msg)
+
+    def test_stopped_after_a_step(self):
+        msg = self.run_read(0, "step\tstart read\r\nstep\tstart excel\r\nstep\topen C:\\x.xls\r\n",
+                            "bridge.vbs(140, 7) Microsoft VBScript 実行時エラー: 型が一致しません。: 'B'")
+        self.assertIn("最後に通った段階: open C:\\x.xls", msg)
+        self.assertIn("型が一致しません", msg)
+
+    def test_script_error_exit_9(self):
+        msg = self.run_read(9, "step\tstart read\r\nstep\tread sheet 1\r\n",
+                            "script error at read sheet 1 row 3 col 5 (13: 型が一致しません。)")
+        self.assertIn("終了コード 9", msg)
+        self.assertIn("スクリプトが途中で止まりました", msg)
+        self.assertIn("read sheet 1 row 3 col 5", msg)
+
+    def test_unfinished_output_says_where(self):
+        msg = self.run_read(0, "step\tstart read\r\nstep\tread sheet 2\r\n", "", write="S\t1\tA\t1\t1\t1\t1\t1\n")
+        self.assertIn("最後まで終わりませんでした", msg)
+        self.assertIn("最後に通った段階: read sheet 2", msg)
+
+    def test_command_forces_vbscript_and_shows_errors(self):
+        self.run_read(0, "", "")
+        cmd, kw = self.calls[0]
+        self.assertEqual(cmd[:4], ["cscript.exe", "//nologo", "//E:vbscript", "//I"])
+        self.assertEqual(cmd[5:7], ["read", str(self.book)])
+        self.assertIs(kw["stdin"], runner.subprocess.DEVNULL)
+
+
 class ServiceTest(unittest.TestCase):
     """Excel の2か所を差し替えて、通しで動かす。"""
 
