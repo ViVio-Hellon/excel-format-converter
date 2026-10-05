@@ -139,6 +139,7 @@ html{scroll-behavior:smooth}
     <li><a href="#s15"><span class="num">16</span>Web画面で困る場面のチェック</a></li>
     <li><a href="#s16"><span class="num">17</span>判断事項と Windows 確認</a></li>
     <li><a href="#s17"><span class="num">18</span>一通りの試験（0.1.2）</a></li>
+    <li><a href="#s18"><span class="num">19</span>Windows で読めなかった件（0.1.3）</a></li>
   </ol>
 </nav>
 
@@ -149,8 +150,8 @@ html{scroll-behavior:smooth}
   <p class="sub">旧書式の作業標準書（Excel）を新書式 Z512-R01 の原紙へ転記する VBA の全体像、残すべき業務ルール、不明点、Python Web 化の方針案</p>
   <div class="meta">
     <span>解析対象: frmMode.frm / frmMode.frx / modJisTransfer.bas / ExportSheet.bas / 【◇】汎用.bas</span>
-    <span>更新: 2026-10-02（0.1.1 ブックを落とせない不具合の修正・0.1.2 一通りの試験）</span>
-    <span>状態: <strong>0.1.2</strong>（excel-format-converter ブランチ claude/magical-shannon-zis4ts）。画面の通し試験 28/28・Python の試験 87 件が合格。判定は VBA 実出力4冊と全一致。<strong>Excel を動かす部分は Windows での確認待ち</strong></span>
+    <span>更新: 2026-10-05（0.1.3 Windows で旧書式を読めなかった件）</span>
+    <span>状態: <strong>0.1.3</strong>（excel-format-converter ブランチ claude/magical-shannon-zis4ts）。画面の通し試験 29/29・Python の試験 102 件（Excel ブリッジを Wine で最後まで動かす試験を含む）が合格。判定は VBA 実出力4冊と全一致。<strong>Excel を動かす部分は Windows での確認待ち</strong></span>
   </div>
 </header>
 
@@ -181,7 +182,7 @@ html{scroll-behavior:smooth}
     <p><strong>重要な性質:</strong> 原紙のラベル配置は固定（6行目ラベル・7行目値、8行目に明細見出し）。旧書式側は固定でないため、「探す」「隣を読む」「連結する」のヒューリスティックが本体です。移植ではこのヒューリスティックを<strong>1つも簡略化せず</strong>同じ順序・同じ閾値で再現することが一致の条件になります。</p>
   </div>
   <div class="callout warn">
-    <p><strong>進み具合:</strong> 判断事項（§17）をいただき、0.1.0 を実装しました。転記の判定は VBA と同じ手順で、VBA 実出力4冊と<strong>値・書体・結合・印刷範囲・改ページ・転記ログのすべてで一致</strong>することをテストで示しています（Excel 不要）。0.1.2 で画面・ボタン・ダイアログを一通り試験し（§18、28 項目すべて合格）、見つけた 7 件を直しました。Excel を動かす部分（cscript → VBScript → Excel）は、この開発環境に Excel が無いため<strong>Windows での確認がまだ</strong>です（§17・§18 の確認手順）。</p>
+    <p><strong>進み具合:</strong> 判断事項（§17）をいただき、0.1.0 を実装しました。転記の判定は VBA と同じ手順で、VBA 実出力4冊と<strong>値・書体・結合・印刷範囲・改ページ・転記ログのすべてで一致</strong>することをテストで示しています（Excel 不要）。0.1.2 で画面・ボタン・ダイアログを一通り試験し（§18、28 項目すべて合格）、見つけた 7 件を直しました。Excel を動かす部分（cscript → VBScript → Excel）は、この開発環境に Excel が無いため<strong>Windows での確認がまだ</strong>です（§17・§18 の確認手順）。<strong>Windows で旧書式を読めなかった件は §19。</strong></p>
   </div>
 </section>
 
@@ -1268,7 +1269,7 @@ flowchart LR
 <section id="s17">
   <h2><span class="num">18</span>一通りの試験（0.1.2）</h2>
   <div class="callout ok">
-    <p><strong>結果:</strong> 画面の通し試験 <strong>28/28 合格</strong>、Python の試験 <strong>87 件合格</strong>、<code>bridge.vbs</code> は VBScript として最後まで読める（Wine）、静的検査（pyflakes）指摘なし。試験の途中で見つけた <strong>7 件</strong>は直して 0.1.2 に入れました。</p>
+    <p><strong>結果:</strong> 画面の通し試験 <strong>28/28 合格</strong>、Python の試験 <strong>87 件合格</strong>、<code>bridge.vbs</code> は VBScript として最後まで読める（Wine）、静的検査（pyflakes）指摘なし。試験の途中で見つけた <strong>6 件</strong>は直して 0.1.2 に入れました（当初 7 件と書いた中の「予約語 Single」は、配った版には入っていなかったので取り消し）。</p>
   </div>
 
   <h3>どう試したか</h3>
@@ -1332,7 +1333,6 @@ flowchart LR
     <thead><tr><th>見つけたこと</th><th>重さ</th><th>直したこと</th></tr></thead>
     <tbody>
       <tr><td>（0.1.1）ブックを枠に落としても「旧書式ブックを選んでください。」と断られる（記録番号 9e2b3602）</td><td><span class="pill ng">使えない</span></td><td>ファイル用の送り方に直した。C09・C10 と Python の試験で押さえた</td></tr>
-      <tr><td><code>bridge.vbs</code> で VBScript の予約語 <code>Single</code> と同じ名前を変数に使っていた</td><td><span class="pill ng">止まるおそれ</span></td><td><code>oneCell</code> に。宣言した 75 個の名前を予約語と照らし、他に衝突なし（Wine は通してしまうので本物の Windows で要確認）</td></tr>
       <tr><td>読み取りが途中で止まっても cscript が終了コード 0 を返すと、読めた分だけで転記が進む</td><td><span class="pill ng">誤った出力</span></td><td>読み取りの最後に終わりの印を書き、無ければ「最後まで終わりませんでした」と断る</td></tr>
       <tr><td>旧書式を A1:Z100 まで1セルずつ Excel に問い合わせていて遅い</td><td><span class="pill warn">遅い</span></td><td>使われている範囲だけを読む（外は空なので結果は同じ）。値は1回でまとめて受け取る</td></tr>
       <tr><td>参照…でパスを打つと、先に頼んだ一覧が後から届いて上書きすることがある</td><td><span class="pill warn">ときどき</span></td><td>古い返事は捨てる（書式変換・設定とも）</td></tr>
@@ -1356,6 +1356,48 @@ flowchart LR
   <p>新しい版（0.1.2）を同じブランチから取り直して、§17 の手順で動かしてください。うまく動かないときは、画面に出た記録番号か、設定「記録」の内容を送ってください。</p>
 </section>
 
-<footer>作業標準転記（VBA）解析報告 / 2026-10-02（0.1.2）/ 解析対象 VBA 5 ファイル・3,147 行、原紙1冊、旧書式4冊、VBA 実出力4冊</footer>
+<section id="s18">
+  <h2><span class="num">19</span>Windows で旧書式を読めなかった件（0.1.3）</h2>
+  <div class="callout ng">
+    <p><strong>起きたこと:</strong> 書式変換が「[Errno 2] No such file or directory: …\work\read_…\book.tsv」で失敗。Excel を動かすスクリプト（bridge.vbs）が、旧書式を読んだ結果のファイルを書かずに終わっていた。</p>
+  </div>
+
+  <h3>分かったこと・直したこと</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>こと</th><th>確かさ</th><th>0.1.3 での手当て</th></tr></thead>
+    <tbody>
+      <tr><td>bridge.vbs の書体の読み取りで、変数 <code>b</code> が関数 <code>B</code> を隠していた（VBScript は大文字と小文字を区別しない）。旧書式の最初の文字のセルで必ず止まる</td><td><span class="pill ng">確実な誤り</span></td><td>名前を変えた。偽の Excel で動かす試験で、元に戻すと「read sheet 1 row 1 col 5」で止まることを確かめた</td></tr>
+      <tr><td>利用者の PC では、結果のファイル自体が作られていなかった（上の誤りより手前で止まっている）</td><td><span class="pill warn">理由は未確定</span></td><td>開発環境では再現できない。次に失敗したら理由が画面に出るようにした（下）</td></tr>
+      <tr><td>cscript が結果を書かずに終わると、Python の「ファイルが無い」だけが出て理由が分からなかった</td><td><span class="pill ng">確実な不足</span></td><td>終了コード・最後に通った段階・cscript の出力を画面に出す。途中のエラーは止まった場所（シート・行・列、計画の何行目）と終了コード 9</td></tr>
+      <tr><td>.vbs の関連付けや cscript の既定（エラーを出さない設定）が変えられている PC</td><td><span class="pill prv">備え</span></td><td>cscript を <code>//E:vbscript //I</code> で起動</td></tr>
+      <tr><td>プリンターの無い PC で Excel が印刷範囲の設定を断ると、転記全体が止まる</td><td><span class="pill prv">備え</span></td><td>保存まで進めて、記録に注意を残す</td></tr>
+      <tr><td>失敗のあとも、下の結果欄が「転記が完了しました」のまま（前回の結果）</td><td><span class="pill warn">紛らわしい</span></td><td>「前回うまくいった転記の結果」と出す</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>なぜ前の試験で見つからなかったか</h3>
+  <p>0.1.2 の試験では bridge.vbs を「VBScript として読めるか」までしか確かめておらず、Excel を動かす中身は 1 行も実行していませんでした。0.1.3 では、bridge.vbs が呼ぶ分だけの Excel を VBScript で書いた<strong>偽の Excel</strong>（<code>tests/vbs/fake_excel.vbs</code>）を用意し、bridge.vbs を Wine で最初から最後まで動かしています。</p>
+  <ul>
+    <li>読み取り: 旧書式 4 冊とも、値・書体・結合・図形が golden の格子と一致</li>
+    <li>書き込み: <code>Options.vba()</code> で、4 冊とも VBA の実出力と値・書体・結合・印刷範囲・改ページ・転記ログが一致。写真・図の複製、印刷範囲を断られた場合も保存まで進む</li>
+    <li>失敗: 計画の誤り・原紙のシートなし・ブックなし・途中のエラーが、それぞれの終了コードと場所つきで返る</li>
+  </ul>
+  <p>ただし偽の Excel は本物ではありません。本物の Excel での確認は Windows で要ります。</p>
+
+  <h3>次に試すときに見てほしいこと</h3>
+  <ol>
+    <li>同じブランチから 0.1.3 を取り直す（画面の左上の版が <code>VER0.1.3</code> になっていること）</li>
+    <li>7-1-2_押し加工品段替え作業.xls を同じように転記する</li>
+    <li>失敗したら、画面の赤い欄の文をそのまま送ってください。たとえば次のどれかが出ます
+      <ul>
+        <li>「bridge.vbs が 1 行も動いていません」＋ cscript の出力 → この PC で .vbs が動く設定か（セキュリティ・ウイルス対策）</li>
+        <li>「最後に通った段階: open …」など → その段階で Excel が止まった</li>
+        <li>「script error at read sheet 1 row … col …」（終了コード 9）→ スクリプトの誤り。場所が分かるのですぐ直せます</li>
+      </ul>
+    </li>
+  </ol>
+</section>
+
+<footer>作業標準転記（VBA）解析報告 / 2026-10-05（0.1.3）/ 解析対象 VBA 5 ファイル・3,147 行、原紙1冊、旧書式4冊、VBA 実出力4冊</footer>
 </main>
 </div>
