@@ -16,6 +16,7 @@ from flask import Blueprint, g, jsonify, request
 
 from format_converter import config, trace
 from format_converter.presenters import log_view
+from format_converter.winpaths import real_path
 
 bp = Blueprint("log", __name__)
 
@@ -68,7 +69,7 @@ def open_folder():
                                   "message": f"この PC ではフォルダを開けません。場所: {folder}"}}), 501
     try:
         folder.mkdir(parents=True, exist_ok=True)
-        os.startfile(str(folder))                       # noqa: S606 - 同じ PC のフォルダを開くだけ
+        os.startfile(real_path(folder))                 # noqa: S606 - 同じ PC のフォルダを開くだけ
     except OSError as exc:
         return jsonify({"error": {"code": "open", "message": f"フォルダを開けませんでした: {exc}"}}), 400
     return jsonify({"ok": True, "dir": str(folder)})

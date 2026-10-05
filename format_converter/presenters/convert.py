@@ -19,6 +19,7 @@ from .. import config, jobs, trace
 from ..logging_utils import get_logger
 from ..tenki import rules
 from ..tenki.rules import Options
+from ..winpaths import real_path
 from . import jobs_view, settings as settings_presenter
 
 log = get_logger("presenters.convert")
@@ -179,7 +180,7 @@ def open_output(name: str) -> Result:
         return Result(False, f"出力ファイルが見つかりません: {name}", REFUSE_NOT_FOUND)
     if os.name != "nt":
         return Result(False, "Excel で開くのは Windows でだけできます。", REFUSE_BAD_INPUT)
-    os.startfile(str(path))                         # noqa: S606 - 同じ PC のファイルを Excel で開くだけ
+    os.startfile(real_path(path))                   # noqa: S606 - 同じ PC のファイルを Excel で開くだけ
     trace.event("convert.open", f"出力を開きました: {path.name}")
     return Result(True, f"{path.name} を開きました。")
 
@@ -189,7 +190,7 @@ def open_folder() -> Result:
     if os.name != "nt":
         return Result(False, "フォルダを開くのは Windows でだけできます。", REFUSE_BAD_INPUT)
     folder.mkdir(parents=True, exist_ok=True)
-    os.startfile(str(folder))                       # noqa: S606 - 同じ PC のフォルダを開くだけ
+    os.startfile(real_path(folder))                 # noqa: S606 - 同じ PC のフォルダを開くだけ
     return Result(True, "出力フォルダを開きました。")
 
 

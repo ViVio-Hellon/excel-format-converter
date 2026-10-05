@@ -18,6 +18,7 @@ from typing import Any, Optional
 
 from .. import config
 from ..logging_utils import get_logger
+from ..winpaths import real_path
 from ..tenki import rules
 from ..tenki.logbook import HEADER
 from ..tenki.model import Book, book_from_dict, sheet_from_dict, Sheet
@@ -257,7 +258,8 @@ def read_book(path: Path, *, timeout_sec: float = config.BRIDGE_TIMEOUT_SEC) -> 
     config.WORK_DIR.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=config.WORK_DIR, prefix="read_") as tmp:
         out = Path(tmp) / "book.tsv"
-        ran = _run(["read", str(path), str(out)], "旧書式ブックの読み取り", timeout_sec)
+        # cscript には実際の場所を渡す(Store 版 Python の AppData 振り替え。winpaths.py)
+        ran = _run(["read", real_path(path), real_path(out)], "旧書式ブックの読み取り", timeout_sec)
         if not out.is_file():
             raise BridgeError("旧書式ブックの読み取りが、結果を書かずに終わりました。\n" + ran.diagnosis())
         try:
@@ -274,8 +276,8 @@ def apply_plan(plan: Plan, template: Path, old_book: Optional[Path], out_path: P
     with tempfile.TemporaryDirectory(dir=config.WORK_DIR, prefix="apply_") as tmp:
         plan_file = write_plan(plan, Path(tmp) / "plan.tsv")
         result_file = Path(tmp) / "result.tsv"
-        ran = _run(["apply", str(plan_file), str(template), str(old_book) if old_book else "-", str(out_path),
-                    str(result_file)], "新書式への書き込み", timeout_sec)
+        ran = _run(["apply", real_path(plan_file), real_path(template), real_path(old_book) if old_book else "-",
+                    real_path(out_path), real_path(result_file)], "新書式への書き込み", timeout_sec)
         res = parse_apply_result(result_file) if result_file.is_file() else ApplyResult()
     if res.saved is None:
         raise BridgeError("新書式への書き込みが最後まで終わりませんでした。\n" + ran.diagnosis())

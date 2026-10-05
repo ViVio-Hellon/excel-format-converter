@@ -6,13 +6,16 @@ VBA では原紙はマクロブックの中、説明書の場所と行間隔の�
 from __future__ import annotations
 
 import os
+import platform
 import socket
+import sys
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Optional
 
 from .. import app_config, config, logging_utils, trace, user_settings
 from ..tenki import rules
+from .. import winpaths
 
 OK, WARN, NG, INFO = "ok", "warn", "ng", "info"
 LEVEL_LABEL = {OK: "問題なし", WARN: "要確認", NG: "足りません", INFO: "情報"}
@@ -125,9 +128,28 @@ def _writable(folder: Path) -> str:
     return logging_utils.probe_writable(folder)
 
 
+def _python() -> tuple[str, str]:
+    """(画面に出す値, 説明)。Store 版で AppData が振り替えられていれば、その実際の場所を添える。"""
+    value = f"{platform.python_version()}" + ("(Microsoft Store 版)" if winpaths.store_python() else "")
+    detail = sys.executable
+    moved = winpaths.redirected(config.WORK_DIR)
+    if moved:
+        detail += (f"。AppData への書き込みは Python 専用の場所に振り替えられています(作業フォルダの実際の場所: {moved})。"
+                   "cscript・Excel・エクスプローラーには実際の場所を渡します。")
+    return value, detail
+
+
+def _where(folder: Path) -> str:
+    """振り替えられていれば「(実際の場所: …)」。"""
+    moved = winpaths.redirected(folder)
+    return f"(実際の場所: {moved})" if moved else ""
+
+
 def checks() -> list[dict[str, Any]]:
     """起動時のログと「いまの状態」の元。{label, ok, detail}。"""
     out = []
+    py, py_detail = _python()
+    out.append({"label": "Python", "ok": True, "detail": f"{py} {py_detail}"})
     cs = _cscript()
     out.append({"label": "cscript.exe", "ok": bool(cs), "detail": cs or "見つかりません(Windows でだけ動きます)"})
     xl = _excel_installed()
@@ -136,7 +158,7 @@ def checks() -> list[dict[str, Any]]:
     problems = template_problems(template_path())
     out.append({"label": "原紙", "ok": not problems, "detail": "; ".join(problems) or str(template_path())})
     why = _writable(output_dir())
-    out.append({"label": "出力フォルダ", "ok": not why, "detail": why or str(output_dir())})
+    out.append({"label": "出力フォルダ", "ok": not why, "detail": why or f"{output_dir()}{_where(output_dir())}"})
     return out
 
 
@@ -151,6 +173,8 @@ def template_problems(path: Path) -> list[str]:
 
 def _status_sections() -> list[Section]:
     tools = Section("Excel を動かす道具", "道")
+    py, py_detail = _python()
+    tools.checks.append(Check("Python", py, OK, py_detail))
     cs = _cscript()
     tools.checks.append(Check("cscript.exe", "あり" if cs else "なし", OK if cs else NG,
                               cs or "書式変換は Excel の入った Windows でだけ動きます。"))
@@ -165,7 +189,7 @@ def _status_sections() -> list[Section]:
                               ("; ".join(problems)) if problems else f"{tp}(主要ラベル7か所を確認しました)"))
     od = output_dir()
     why = _writable(od)
-    files.checks.append(Check("出力フォルダ", str(od), NG if why else OK, why or "書き込めます"))
+    files.checks.append(Check("出力フォルダ", str(od), NG if why else OK, why or f"書き込めます{_where(od)}"))
     man = manual_path()
     files.checks.append(Check("説明書", Path(man).name, OK if Path(man).is_file() else WARN,
                               man if Path(man).is_file() else f"見つかりません: {man}"))
