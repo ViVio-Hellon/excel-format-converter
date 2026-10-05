@@ -17,6 +17,7 @@ from format_converter.tenki.model import book_from_dict
 from format_converter.tenki.placer import plan_transfer
 from format_converter.tenki.rules import Options
 
+from ._fakeproc import FakeProc, popen_factory
 from .sheet_replay import load
 from .test_golden import template_sheet
 
@@ -127,13 +128,12 @@ class CscriptEndingTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def run_read(self, returncode: int, stdout: str, stderr: str, write: str = ""):
-        def fake_run(cmd, **kw):
-            self.calls.append((cmd, kw))
+        def make(cmd):
             if write:
-                Path(cmd[-1]).write_text(write, encoding="utf-8")
-            return mock.Mock(returncode=returncode, stdout=stdout.encode("cp932"), stderr=stderr.encode("cp932"))
+                Path(cmd[-2]).write_text(write, encoding="utf-8")          # read <book> <out> <options>
+            return FakeProc(returncode, stdout.encode("cp932"), stderr.encode("cp932"))
         with mock.patch.object(runner, "cscript_path", return_value="cscript.exe"), \
-                mock.patch.object(runner.subprocess, "run", side_effect=fake_run):
+                mock.patch.object(runner.subprocess, "Popen", side_effect=popen_factory(self.calls, make)):
             with self.assertRaises(runner.BridgeError) as cm:
                 runner.read_book(self.book)
         return str(cm.exception)

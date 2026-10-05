@@ -1,7 +1,9 @@
 ' bridge.vbs -- let Python drive Excel for the work-standard format converter.
 '
-'   cscript //nologo bridge.vbs read  <book.xls>  <out.tsv>
-'       dump every worksheet of <book> (values as VBA sees them, merges, fonts, shapes)
+'   cscript //nologo bridge.vbs read  <book.xls>  <out.tsv>  [<options.tsv>]
+'       dump the worksheets of <book> (values as VBA sees them, merges, fonts, shapes).
+'       options (UTF-16 like the plan): exclude <TAB> name... / prefix <TAB> p / cancel <TAB> path
+'       Sheets the transfer never uses (hidden, excluded) get their S line only.
 '   cscript //nologo bridge.vbs apply <plan.tsv> <template.xlsx> <oldbook|-> <out.xlsx> <result.tsv>
 '       copy the template sheet into a new workbook, run the plan line by line, save
 '
@@ -11,7 +13,8 @@
 ' Files are UTF-16LE with BOM, CRLF, tab separated. Cell escaping: \t \n \r \\
 '
 ' read output lines:
-'   S <TAB> index <TAB> name <TAB> visible(1/0) <TAB> r1 <TAB> c1 <TAB> r2 <TAB> c2      (UsedRange)
+'   S <TAB> index <TAB> name <TAB> visible(1/0) <TAB> r1 <TAB> c1 <TAB> r2 <TAB> c2 <TAB> read(1/0)
+'       (UsedRange; read 0 = hidden or excluded, no C/M/P lines follow)
 '   C <TAB> row <TAB> col <TAB> kind <TAB> text <TAB> bold(1/0/blank=mixed) <TAB> color(RRGGBB/blank=mixed)
 '   M <TAB> r1 <TAB> c1 <TAB> r2 <TAB> c2
 '   P <TAB> index <TAB> name <TAB> type <TAB> top <TAB> left <TAB> visible(1/0)
@@ -22,8 +25,11 @@
 '   text: CStr(Range.Value) as VBA would see it (error cells use Range.Text)
 '
 ' Exit codes: 0 ok, 2 usage, 3 file not found, 4 no Excel, 5 cannot open a book, 6 no template sheet,
-' 7 bad plan line, 8 shape without old book, 9 a script error (the message names the step).
-' Progress goes to stdout as "step <TAB> name" so Python can say where a run stopped.
+' 7 bad plan line, 8 shape without old book, 9 a script error (the message names the step),
+' 10 cancelled (the cancel file named in the options / plan appeared; Excel is closed first).
+' Progress goes to stdout as "step <TAB> name <TAB> Timer" so Python can show where a run is, time
+' each step and say where it stopped. "excel <TAB> hwnd" names Excel's window (Python can end that
+' Excel if the run has to be killed).
 '
 ' This file is ASCII only on purpose: WSH reads .vbs in the system ANSI code page.
 ' Every Japanese word (sheet names, log text) comes from the plan file.
@@ -43,6 +49,10 @@ Dim xl
 Dim outWb, outWs, logWs, tplWs, oldWb, keepSystem, logRow, results, sheetOut, sheetLog, sheetTpl, shapeState
 ' where the run is now (named in the error message when a script error stops it)
 Dim stepName: stepName = "start"
+' read options (Python's rules.sheet_excluded) and the cancel file
+Dim skipNames: skipNames = Array()
+Dim needPrefix: needPrefix = ""
+Dim cancelPath: cancelPath = ""
 
 Main
 WScript.Quit 0
@@ -62,7 +72,9 @@ Sub Main()
   ' a script error inside a mode must not end with exit code 0 and no output (cscript may do
   ' exactly that): catch it here, name the step, close Excel and exit 9
   On Error Resume Next
-  StartExcel
+  If mode = "read" And args.Count >= 4 Then ReadOptions args(3)
+  If Err.Number = 0 Then StartExcel
+  If Err.Number = 0 Then ReportExcel
   If Err.Number = 0 Then
     If mode = "read" Then
       DoRead args(1), args(2)
@@ -76,13 +88,54 @@ Sub Main()
     Fail 9, "script error at " & stepName & " (" & n & ": " & d & ")"
   End If
   On Error GoTo 0
+  Progress "stop excel"
   StopExcel
   Progress "done"
 End Sub
 
+' "step <TAB> name <TAB> seconds since midnight": Python times each step from these
 Sub Progress(name)
   stepName = name
-  WScript.Echo "step" & vbTab & name
+  WScript.Echo "step" & vbTab & name & vbTab & NumText(Timer)
+End Sub
+
+' Excel's window handle: Python turns it into the process id, to end this Excel if it must
+Sub ReportExcel()
+  On Error Resume Next
+  Dim h: h = xl.Hwnd
+  If Err.Number = 0 Then WScript.Echo "excel" & vbTab & h
+  Err.Clear
+End Sub
+
+Sub ReadOptions(path)
+  Dim lines: lines = ReadLines(path)
+  Dim i, p, k, names
+  For i = 0 To UBound(lines)
+    If Len(lines(i)) > 0 Then
+      p = Split(lines(i), vbTab)
+      Select Case p(0)
+        Case "exclude"
+          If UBound(p) >= 1 Then
+            ReDim names(UBound(p) - 1)
+            For k = 1 To UBound(p)
+              names(k - 1) = Unesc(p(k))
+            Next
+            skipNames = names
+          End If
+        Case "prefix"
+          If UBound(p) >= 1 Then needPrefix = Unesc(p(1))
+        Case "cancel"
+          If UBound(p) >= 1 Then cancelPath = Unesc(p(1))
+      End Select
+    End If
+  Next
+End Sub
+
+' Python makes the cancel file when someone presses Cancel: stop here (Fail closes Excel)
+Sub CheckCancel()
+  If cancelPath <> "" Then
+    If fso.FileExists(cancelPath) Then Fail 10, "cancelled at " & stepName
+  End If
 End Sub
 
 ' ------------------------------------------------------------------ Excel
@@ -133,48 +186,110 @@ Sub DoRead(bookPath, outPath)
   Dim wb: Set wb = OpenBook(bookPath, True)
   Progress "create " & outPath
   Dim f: Set f = fso.CreateTextFile(outPath, True, True)
-  Dim ws, i
-  For i = 1 To wb.Worksheets.Count
+  Dim ws, i, n
+  n = wb.Worksheets.Count
+  For i = 1 To n
+    CheckCancel
     Set ws = wb.Worksheets.Item(i)
-    Progress "read sheet " & i
-    DumpSheet f, ws, i
+    ' hidden and excluded sheets are never transferred: their name is enough
+    If ws.Visible <> xlSheetVisible Or SkipSheet(ws.Name) Then
+      Progress "skip sheet " & i & "/" & n
+      DumpSheet f, ws, i, False
+    Else
+      Progress "read sheet " & i & "/" & n
+      DumpSheet f, ws, i, True
+    End If
   Next
-  i = wb.Worksheets.Count
   ' end marker: Python treats a file without it as a failed read (cscript may exit 0 on a script error)
-  f.WriteLine "END" & vbTab & i
+  f.WriteLine "END" & vbTab & n
   f.Close
   wb.Close False
 End Sub
 
-Sub DumpSheet(f, ws, idx)
+' The same test as Python's rules.sheet_excluded (layout.select_page_sheets): exact name or prefix
+' in the exclude list, or missing the required prefix
+Function SkipSheet(name)
+  Dim i
+  SkipSheet = False
+  For i = 0 To UBound(skipNames)
+    If skipNames(i) <> "" Then
+      If Left(name, Len(skipNames(i))) = skipNames(i) Then SkipSheet = True
+    End If
+  Next
+  If needPrefix <> "" Then
+    If Left(name, Len(needPrefix)) <> needPrefix Then SkipSheet = True
+  End If
+End Function
+
+Sub DumpSheet(f, ws, idx, full)
   Dim ur: Set ur = ws.UsedRange
   Dim r1, c1, r2, c2
   r1 = ur.Row: c1 = ur.Column
   r2 = ur.Row + ur.Rows.Count - 1
   c2 = ur.Column + ur.Columns.Count - 1
-  f.WriteLine Join(Array("S", idx, Esc(ws.Name), B(ws.Visible = xlSheetVisible), r1, c1, r2, c2), vbTab)
-  ' hidden sheets are never transferred (the VBA only looks at visible ones): name only
-  If ws.Visible <> xlSheetVisible Then Exit Sub
-  ' only UsedRange is read cell by cell: outside it every cell is empty (the VBA searches A1:Z100,
-  ' but an empty cell there needs no record). One COM call fetches all the values at once.
+  f.WriteLine Join(Array("S", idx, Esc(ws.Name), B(ws.Visible = xlSheetVisible), r1, c1, r2, c2, B(full)), vbTab)
+  If Not full Then Exit Sub
+  ' only UsedRange is read: outside it every cell is empty (the VBA searches A1:Z100, but an empty
+  ' cell there needs no record). One COM call fetches all the values at once.
   Dim vals: vals = ur.Value
   Dim oneCell: oneCell = (ur.Rows.Count = 1 And ur.Columns.Count = 1)
-  Dim r, c, cell, v, kind, text
+  ' Excel answers a font or merge question for a whole range at once: the common value when every
+  ' cell agrees, Null when they differ. Ask once per row and per cell only in a mixed row (asking
+  ' every cell was most of the time of a read).
+  Dim anyMerge: anyMerge = ur.MergeCells
+  ' coverRow(c): the last row of a merge already reported in column c (its other cells need no look)
+  Dim coverRow: ReDim coverRow(c2)
+  ' (k is declared with the shapes below: one Dim per name in a procedure)
+  Dim r, c, cell, v, kind, text, rowRg, rowFont, rb, rc, rowSame, rm, rowMerged, fb, fc, ma
   For r = r1 To r2
+    stepName = "read sheet " & idx & " row " & r
+    CheckCancel
+    Set rowRg = ws.Range(CellAddr(r, c1) & ":" & CellAddr(r, c2))
+    Set rowFont = rowRg.Font
+    rb = rowFont.Bold
+    rc = rowFont.Color
+    rowSame = Not (IsNull(rb) Or IsNull(rc))
+    If IsNull(anyMerge) Then
+      rm = rowRg.MergeCells
+      If IsNull(rm) Then rowMerged = True Else rowMerged = rm
+    Else
+      rowMerged = anyMerge
+    End If
     For c = c1 To c2
       stepName = "read sheet " & idx & " row " & r & " col " & c
       If oneCell Then v = vals Else v = vals(r - r1 + 1, c - c1 + 1)
-      Set cell = ws.Cells(r, c)
       kind = KindOf(v)
-      If kind = "e" Then
-        If HasFormat(cell) Then f.WriteLine Join(Array("C", r, c, "e", "", FontBold(cell), FontColor(cell)), vbTab)
+      Set cell = Nothing
+      If rowSame Then
+        fb = rb: fc = rc
       Else
-        If kind = "x" Then text = cell.Text Else text = CStr(v)
-        f.WriteLine Join(Array("C", r, c, kind, Esc(text), FontBold(cell), FontColor(cell)), vbTab)
+        Set cell = ws.Cells(r, c)
+        Set rowFont = cell.Font
+        fb = rowFont.Bold: fc = rowFont.Color
       End If
-      If cell.MergeCells Then
-        If cell.MergeArea.Row = r And cell.MergeArea.Column = c Then
-          f.WriteLine Join(Array("M", r, c, r + cell.MergeArea.Rows.Count - 1, c + cell.MergeArea.Columns.Count - 1), vbTab)
+      If kind = "e" Then
+        If HasFormat(fb, fc) Then f.WriteLine Join(Array("C", r, c, "e", "", BoldText(fb), ColorText(fc)), vbTab)
+      Else
+        If kind = "x" Then
+          If cell Is Nothing Then Set cell = ws.Cells(r, c)
+          text = cell.Text
+        Else
+          text = CStr(v)
+        End If
+        f.WriteLine Join(Array("C", r, c, kind, Esc(text), BoldText(fb), ColorText(fc)), vbTab)
+      End If
+      If rowMerged And coverRow(c) < r Then
+        If cell Is Nothing Then Set cell = ws.Cells(r, c)
+        If cell.MergeCells Then
+          Set ma = cell.MergeArea
+          If ma.Row = r And ma.Column = c Then
+            f.WriteLine Join(Array("M", r, c, r + ma.Rows.Count - 1, c + ma.Columns.Count - 1), vbTab)
+          End If
+          For k = ma.Column To ma.Column + ma.Columns.Count - 1
+            If k <= c2 Then
+              If coverRow(k) < ma.Row + ma.Rows.Count - 1 Then coverRow(k) = ma.Row + ma.Rows.Count - 1
+            End If
+          Next
         End If
       End If
     Next
@@ -198,30 +313,36 @@ Function KindOf(v)
   End Select
 End Function
 
-Function HasFormat(cell)
-  ' a blank cell only matters when its font differs from the default (R14)
-  ' (no local may be called b: VBScript ignores case, so it would hide the function B)
-  Dim fb, fc
-  fb = cell.Font.Bold: fc = cell.Font.Color
+' a blank cell only matters when its font differs from the default (R14)
+' (no name here may be b: VBScript ignores case, so it would hide the function B)
+Function HasFormat(fb, fc)
   HasFormat = True
   If Not IsNull(fb) And Not IsNull(fc) Then
     If fb = False And fc = 0 Then HasFormat = False
   End If
 End Function
 
-Function FontBold(cell)
-  Dim fb: fb = cell.Font.Bold
-  If IsNull(fb) Then FontBold = "" Else FontBold = B(fb)
+Function BoldText(fb)
+  If IsNull(fb) Then BoldText = "" Else BoldText = B(fb)
 End Function
 
-Function FontColor(cell)
-  Dim fc: fc = cell.Font.Color
+Function ColorText(fc)
   If IsNull(fc) Then
-    FontColor = ""
+    ColorText = ""
   Else
-    fc = CLng(fc)
-    FontColor = Hex2(fc And 255) & Hex2((fc \ 256) And 255) & Hex2((fc \ 65536) And 255)
+    Dim n: n = CLng(fc)
+    ColorText = Hex2(n And 255) & Hex2((n \ 256) And 255) & Hex2((n \ 65536) And 255)
   End If
+End Function
+
+' A1-style address (CellAddr(5, 28) = "AB5")
+Function CellAddr(r, c)
+  Dim s, m: s = "": m = c
+  Do While m > 0
+    s = Chr(65 + ((m - 1) Mod 26)) & s
+    m = (m - 1) \ 26
+  Loop
+  CellAddr = s & r
 End Function
 
 ' ------------------------------------------------------------------ apply
@@ -241,6 +362,7 @@ Sub DoApply(planPath, tplPath, oldPath, outPath, resultPath)
       Select Case p(0)
         Case "names": sheetOut = Unesc(p(1)): sheetLog = Unesc(p(2)): sheetTpl = Unesc(p(3))
         Case "opt": If p(1) = "keep_system" Then keepSystem = (p(2) = "1")
+        Case "cancel": cancelPath = Unesc(p(1))
       End Select
     End If
   Next
@@ -263,7 +385,10 @@ Sub DoApply(planPath, tplPath, oldPath, outPath, resultPath)
   logWs.Name = sheetLog
 
   Progress "run plan"
+  Dim total: total = UBound(lines) + 1
   For i = 0 To UBound(lines)
+    If i Mod 10 = 0 Then CheckCancel
+    If i Mod 100 = 0 And i > 0 Then Progress "plan " & i & "/" & total
     If Len(lines(i)) > 0 Then
       stepName = "plan line " & (i + 1) & " (" & Left(lines(i), 40) & ")"
       RunOp Split(lines(i), vbTab)
@@ -289,7 +414,7 @@ End Sub
 
 Sub RunOp(p)
   Select Case p(0)
-    Case "names", "opt", "": ' handled before
+    Case "names", "opt", "cancel", "": ' handled before
     Case "loghead"
       Dim k
       For k = 1 To 6

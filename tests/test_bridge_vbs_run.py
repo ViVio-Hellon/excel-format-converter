@@ -25,6 +25,7 @@ from format_converter.excel_bridge import runner
 from format_converter.excel_bridge.runner import esc, unesc
 from format_converter.tenki.model import book_from_dict
 from format_converter.tenki.placer import plan_transfer
+from format_converter.tenki import rules
 from format_converter.tenki.rules import Options
 
 from .sheet_replay import ReplaySheet, addr, load
@@ -201,28 +202,90 @@ class BridgeVbsRunTest(unittest.TestCase):
         self.assertEqual(fails, [], out[-1500:])
         self.assertIn("step\tdone", out, out[-1500:])
 
+    @staticmethod
+    def calls(out: str) -> int:
+        """偽の Excel が数えた問い合わせの回数(本物の Excel では1回ずつがプロセスをまたぐ遅い呼び出し)。"""
+        return int([ln for ln in out.splitlines() if ln.startswith("fake_calls\t")][-1].split("\t")[1])
+
+    def read_options(self, name: str, cancel: str = "") -> str:
+        lines = runner.read_option_lines()
+        if cancel:
+            lines.append(f"cancel\t{cancel}")
+        write_utf16(self.dir / name, lines)
+        return name
+
     # ---------------------------------------------------------------- read
     def test_read_matches_golden_grids(self):
+        """使わないシートを指定せずに読む(全部のシートの中身)と、格子と同じ。"""
+        self.check_read(with_options=False)
+
+    def test_read_with_options_skips_unused_sheets(self):
+        """転記と同じ指定で読むと、RA・改訂履歴などは名前だけ。転記に使うシートは格子と同じ。"""
+        self.check_read(with_options=True)
+
+    def check_read(self, with_options: bool):
         for code in CODES:
             with self.subTest(code=code):
                 grid = load(f"grids/{code}.json")
                 write_utf16(self.dir / f"{code}.book", grid_book_lines(grid))
                 out_tsv = self.dir / f"{code}.read.tsv"
-                out = self.cscript("read", f"{code}.book", out_tsv.name)
+                extra = [self.read_options(f"{code}.opts")] if with_options else []
+                out = self.cscript("read", f"{code}.book", out_tsv.name, *extra)
                 self.assert_finished(out)
                 got = runner.parse_read_output(out_tsv, code)
+                runner._check_read_sheets(got)
                 self.assertEqual(len(got["sheets"]), len(grid["sheets"]))
                 for g, want in zip(got["sheets"], grid["sheets"]):
                     self.assertEqual((g["name"], g["visible"], g["used"]), (want["name"], want["visible"], want["used"]))
-                    exp_cells = [] if not want["visible"] else [
+                    used = want["visible"] and not (with_options and rules.sheet_excluded(want["name"]))
+                    self.assertEqual(g["read"], used, g["name"])
+                    exp_cells = [] if not used else [
                         c for c in want["cells"] if c[2] != "e" or _has_format(c)]
                     # 日付の文字は CStr の地域設定に依るので種類だけ比べる(Wine は英語圏の書き方)
                     norm = lambda cells: sorted([r, c, k, None if k == "d" else t, b, col]
                                                 for r, c, k, t, b, col in cells)
                     self.assertEqual(norm(g["cells"]), norm(exp_cells), g["name"])
-                    self.assertEqual(sorted(g["merges"]), sorted(want["merges"]) if want["visible"] else [])
-                # 読んだ格子は、そのまま転記に使える
-                book_from_dict(got)
+                    self.assertEqual(sorted(g["merges"]), sorted(want["merges"]) if used else [])
+                # 読んだ格子は、そのまま転記に使える。転記の計画は全部読んだときと同じ
+                # (日付の文字は Windows の地域設定で決まる。Wine は英語圏の書き方なので元の文字に戻す)
+                dates = {(sh["name"], c[0], c[1]): c[3] for sh in grid["sheets"] for c in sh["cells"] if c[2] == "d"}
+                for sh in got["sheets"]:
+                    sh["cells"] = [[r, c, k, dates.get((sh["name"], r, c), t), b, col] for r, c, k, t, b, col in sh["cells"]]
+                plan = plan_transfer(book_from_dict(got), template_sheet(), Options())
+                full = plan_transfer(book_from_dict(grid), template_sheet(), Options())
+                self.assertEqual(plan.ops, full.ops)
+                print(f"\n  [{code}] 読み取りの問い合わせ {'指定あり' if with_options else '指定なし'}: {self.calls(out)} 回",
+                      end="")
+
+    def test_steps_carry_a_timer(self):
+        """段の行は「step <TAB> 段 <TAB> Timer」(Python はこの差で段の時間を測る)。"""
+        grid = load("grids/7-3-1-1.json")
+        write_utf16(self.dir / "timer.book", grid_book_lines(grid))
+        out = self.cscript("read", "timer.book", "timer.read.tsv", self.read_options("timer.opts"))
+        steps = [ln.split("\t") for ln in out.splitlines() if ln.startswith("step\t")]
+        self.assertEqual([s[1] for s in steps][:3], ["start read", "start excel", "open timer.book"])
+        self.assertIn(["skip sheet 3/3"], [[s[1]] for s in steps])
+        for s in steps:
+            self.assertEqual(len(s), 3, s)
+            float(s[2])
+
+    def test_cancel_file_stops_the_read(self):
+        (self.dir / "stop.flag").write_text("cancel", encoding="ascii")
+        grid = load("grids/7-1-2.json")
+        write_utf16(self.dir / "cancel.book", grid_book_lines(grid))
+        out = self.cscript("read", "cancel.book", "cancel.read.tsv", self.read_options("cancel.opts", "stop.flag"))
+        self.assertIn("FAIL\t10\tcancelled at create cancel.read.tsv", out)
+        self.assertIn("fake_calls", out)          # Excel を閉じてから止まった(Quit が呼ばれた)
+
+    def test_cancel_file_stops_the_apply(self):
+        (self.dir / "stop2.flag").write_text("cancel", encoding="ascii")
+        plan = plan_transfer(book_from_dict(load("grids/7-1-2.json")), template_sheet(), Options())
+        lines = runner.plan_lines(plan)
+        lines.insert(2, "cancel\tstop2.flag")
+        write_utf16(self.dir / "cancel.plan.tsv", lines)
+        out = self.cscript("apply", "cancel.plan.tsv", "template.book", "-", "cancel.out.xlsx", "cancel.result.tsv")
+        self.assertIn("FAIL\t10\tcancelled at run plan", out)
+        self.assertFalse((self.dir / "cancel.out.xlsx").exists())
 
     def test_read_reports_shapes(self):
         grid = load("grids/11-3-1.json")

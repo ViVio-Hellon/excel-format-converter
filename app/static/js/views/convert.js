@@ -48,28 +48,68 @@ async function run() {
   } catch (err) { toastError(err); }
 }
 
-// 直近の転記が失敗したときは、下の結果欄が「その転記の結果」に見えないようにする
+// 転記の実行中と、直近の転記が失敗・中断したときは、下の結果欄が「その転記の結果」に見えないようにする
 let latestFailed = false;
 function renderResultTitle() {
   el.resultTitle.textContent = latestFailed ? "前回うまくいった転記の結果" : "転記が完了しました";
 }
 
+/** 秒 → 「12.3秒」「1分 5.2秒」(サーバの timing.seconds_text と同じ) */
+function secText(sec) {
+  const s = Number(sec) || 0;
+  if (s >= 60) return `${Math.floor(s / 60)}分 ${(s % 60).toFixed(1)}秒`;
+  return `${s.toFixed(1)}秒`;
+}
+
+/** 段ごとの時間: いまの段と最近の段(サーバが選んだ最大6段) */
+function renderSteps(job) {
+  const mark = { run: "▸", done: "✓", ng: "✕" };
+  const rows = (job.steps || []).map((st) => {
+    const li = document.createElement("li");
+    li.className = `s-${st.state}`;
+    const m = document.createElement("span"); m.textContent = mark[st.state] || "";
+    const l = document.createElement("span"); l.textContent = st.label;
+    const t = document.createElement("span"); t.className = "sec"; t.textContent = secText(st.elapsed_sec);
+    li.append(m, l, t);
+    return li;
+  });
+  el.jobSteps.replaceChildren(...rows);
+  el.jobSteps.hidden = rows.length === 0;
+}
+
 function showJob(job) {
   const mine = job && job.kind === "convert";
   el.jobCard.hidden = !mine;
-  latestFailed = !!(mine && !job.running && !job.ok);
+  latestFailed = !!(mine && (job.running || !job.ok));
   renderResultTitle();
   if (!mine) return;
   el.jobLabel.textContent = job.label;
   el.jobState.className = `job__state st st--${job.state_kind}`;
   el.jobState.textContent = job.state_label;
   el.jobPct.textContent = `${job.pct}%`;
+  el.jobElapsed.textContent = `経過 ${secText(job.elapsed_sec)}`;
   el.jobBar.style.width = `${job.pct}%`;
   el.jobMessage.textContent = job.message || "";
+  renderSteps(job);
+  // 中断は実行中だけ。頼んだあとは押せない(Excel を閉じてから止まるまで少しかかる)
+  el.cancelJob.hidden = !(job.running && job.cancellable);
+  el.cancelJob.disabled = !!job.cancel_requested;
+  el.cancelJob.lastChild.textContent = job.cancel_requested ? "中断しています…" : "中断";
   const done = !job.running;
   el.jobResult.hidden = !done;
-  el.jobResult.className = `status status--${job.ok ? "ok" : "ng"}`;
+  const kind = job.ok ? "ok" : (job.state === "cancelled" ? "warn" : "ng");
+  el.jobResult.className = `status status--${kind}`;
   el.jobResult.textContent = done ? (job.ok ? job.summary : job.error) : "";
+}
+
+async function cancelJob() {
+  if (!confirm("転記を中断しますか？\nExcel を閉じてから止まります(書きかけの出力ファイルは残りません)。")) return;
+  el.cancelJob.disabled = true;
+  try {
+    const body = await api.post("/api/convert/cancel", {});
+    toast(body.message || "中断を受け付けました。", "warn");
+  } catch (err) { toastError(err); el.cancelJob.disabled = false; }
+  jobs.refresh();
 }
 
 function onJobs(js) {
@@ -99,6 +139,7 @@ function renderResult(last) {
     ["出力ファイル", name],
   ];
   if (last.shapes_ok || last.shapes_failed) rows.push(["写真・図", `${last.shapes_ok} 個` + (last.shapes_failed ? `(失敗 ${last.shapes_failed})` : "")]);
+  if ((last.timings || []).length) rows.push(["かかった時間", secText(last.total_sec)]);
   el.resultSummary.replaceChildren(...rows.map(([k, v]) => {
     const div = document.createElement("div");
     div.className = "check check--info";
@@ -111,6 +152,14 @@ function renderResult(last) {
   el.openResult.dataset.name = name;
   el.openResult.hidden = !state.can_open;
   el.openFolder.hidden = !state.can_open;
+  const timings = last.timings || [];
+  el.timingBox.hidden = timings.length === 0;
+  el.timingRows.replaceChildren(...timings.map((t) => {
+    const tr = document.createElement("tr");
+    tr.append(cell(t.label), cell(Number(t.sec).toFixed(1), "num"));
+    return tr;
+  }));
+  el.timingCsv.textContent = last.timing_csv ? `1回ごとの時間は ${last.timing_csv} に残しています(Excel で開けます)。` : "";
   el.logCount.textContent = String(last.log_rows.length);
   el.logRows.replaceChildren(...last.log_rows.map((r) => {
     const tr = document.createElement("tr");
@@ -247,7 +296,8 @@ function startDrop() {
 
 export function start(first) {
   for (const id of ["source", "browseSource", "sourceFile", "drop", "dropName", "doText", "doPhoto", "doShape", "pitch",
-                    "run", "manual", "outDirText", "jobCard", "jobLabel", "jobState", "jobPct", "jobBar", "jobMessage",
+                    "run", "manual", "outDirText", "jobCard", "jobLabel", "jobState", "jobPct", "jobElapsed", "cancelJob", "jobBar",
+                    "jobMessage", "jobSteps", "timingBox", "timingRows", "timingCsv",
                     "jobResult", "resultCard", "resultTitle", "resultSource", "resultSummary", "openResult", "openFolder", "logCount",
                     "logRows", "outRows", "outEmpty", "deleteOutputs"]) {
     el[id] = document.getElementById(id);
@@ -255,6 +305,7 @@ export function start(first) {
   startBrowser();
   startDrop();
   el.run.addEventListener("click", run);
+  el.cancelJob.addEventListener("click", cancelJob);
   el.manual.addEventListener("click", () => post("/api/convert/manual"));
   el.openResult.addEventListener("click", () => post("/api/convert/open", { name: el.openResult.dataset.name }));
   el.openFolder.addEventListener("click", () => post("/api/convert/open-folder"));

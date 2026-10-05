@@ -17,6 +17,7 @@ from format_converter.tenki.model import book_from_dict
 from format_converter.tenki.placer import plan_transfer
 from format_converter.tenki.rules import Options
 
+from ._fakeproc import FakeProc, popen_factory
 from .sheet_replay import load
 from .test_golden import template_sheet
 
@@ -66,10 +67,7 @@ class BridgeGetsRealPathsTest(unittest.TestCase):
 
     def setUp(self):
         self.calls = []
-
-    def fake_run(self, cmd, **kw):
-        self.calls.append(cmd)
-        return mock.Mock(returncode=0, stdout=b"", stderr=b"")
+        self.fake_popen = popen_factory(self.calls, lambda cmd: FakeProc(0))
 
     def test_read_passes_the_real_work_folder(self):
         config.WORK_DIR.mkdir(parents=True, exist_ok=True)
@@ -78,14 +76,15 @@ class BridgeGetsRealPathsTest(unittest.TestCase):
         book.write_bytes(b"old")
         with mock.patch.object(winpaths.os.path, "realpath", side_effect=store_like_realpath), \
                 mock.patch.object(runner, "cscript_path", return_value="cscript.exe"), \
-                mock.patch.object(runner.subprocess, "run", side_effect=self.fake_run):
+                mock.patch.object(runner.subprocess, "Popen", side_effect=self.fake_popen):
             with self.assertRaises(runner.BridgeError):
                 runner.read_book(book)
-        args = self.calls[0][5:]
+        args = self.calls[0][0][5:]
         self.assertEqual(args[0], "read")
         self.assertEqual(args[1], os.path.join(REAL, "uploads", "abc", book.name))
         self.assertTrue(args[2].startswith(os.path.join(REAL, "read_")), args[2])
         self.assertTrue(args[2].endswith("book.tsv"))
+        self.assertTrue(args[3].startswith(os.path.join(REAL, "read_")) and args[3].endswith("options.tsv"), args[3])
 
     def test_apply_passes_real_paths(self):
         config.WORK_DIR.mkdir(parents=True, exist_ok=True)
@@ -94,10 +93,10 @@ class BridgeGetsRealPathsTest(unittest.TestCase):
         out_dir.mkdir(exist_ok=True)
         with mock.patch.object(winpaths.os.path, "realpath", side_effect=store_like_realpath), \
                 mock.patch.object(runner, "cscript_path", return_value="cscript.exe"), \
-                mock.patch.object(runner.subprocess, "run", side_effect=self.fake_run):
+                mock.patch.object(runner.subprocess, "Popen", side_effect=self.fake_popen):
             with self.assertRaises(runner.BridgeError):
                 runner.apply_plan(plan, config.BUNDLED_TEMPLATE, None, out_dir / "転記結果_x.xlsx")
-        args = self.calls[0][5:]
+        args = self.calls[0][0][5:]
         self.assertEqual(args[0], "apply")
         self.assertTrue(args[1].startswith(os.path.join(REAL, "apply_")) and args[1].endswith("plan.tsv"), args[1])
         self.assertEqual(args[3], "-")

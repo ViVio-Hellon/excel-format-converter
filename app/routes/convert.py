@@ -51,6 +51,12 @@ def upload():
     return _reply(presenter.start(str(path), body, remember_folder=False))
 
 
+@bp.post("/api/convert/cancel")
+def cancel():
+    """走っている転記を中断する(Excel を閉じてから止まる)。"""
+    return _reply(presenter.cancel())
+
+
 @bp.post("/api/convert/open")
 def open_output():
     return _reply(presenter.open_output(str((request.get_json(silent=True) or {}).get("name", ""))))

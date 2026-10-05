@@ -44,10 +44,11 @@ page.on("console", (m) => { if (m.type() === "error" && !m.text().startsWith("Fa
 
 const go = async (p) => { await page.goto(`${base}${p}?t=${token}`, { waitUntil: "networkidle" }); };
 async function toastAfter(action, timeout = 5000) {
-  const before = await page.locator(".toast").count();
+  // 出ているお知らせに印を付けてから押し、印の無いお知らせを待つ(古いものは数が増えると消えるので、数では数えない)
+  await page.evaluate(() => document.querySelectorAll(".toast").forEach((t) => { t.dataset.seen = "1"; }));
   await action();
-  await page.waitForFunction((n) => document.querySelectorAll(".toast").length > n, before, { timeout });
-  const texts = await page.locator(".toast").allTextContents();
+  await page.waitForFunction(() => [...document.querySelectorAll(".toast")].some((t) => !t.dataset.seen), null, { timeout });
+  const texts = await page.$$eval(".toast:not([data-seen])", (ts) => ts.map((t) => t.textContent));
   return texts[texts.length - 1].replace(/閉じる$/, "").replace(/記録番号.*/, "").trim();
 }
 async function waitJobDone(nameIncludes, timeout = 30000) {
@@ -130,15 +131,27 @@ await check("C06", "参照…: フォルダを辿り、Excel ブックだけが�
   expect(!(await page.isVisible("#browser")), "ダイアログが閉じていない");
   return names.join(" ");
 });
-await check("C07", "パスで選んで転記 → 進み具合 → 完了・結果・転記ログ・出力一覧", async () => {
+await check("C07", "パスで選んで転記 → 進み具合・経過時間・段 → 完了・結果・時間の内訳・転記ログ・出力一覧", async () => {
   await page.click("#run");
   await page.waitForFunction(() => document.getElementById("run").disabled, null, { timeout: 3000 });
+  // 実行中: 中断ボタン・経過時間・段ごとの時間が出る
+  await page.waitForFunction(() => !document.getElementById("cancelJob").hidden, null, { timeout: 3000 });
+  await page.waitForFunction(() => document.querySelectorAll("#jobSteps li").length > 0, null, { timeout: 3000 });
+  const elapsed = await page.textContent("#jobElapsed");
+  expect(/^経過 .*秒$/.test(elapsed), `経過時間 ${elapsed}`);
   const job = await waitJobDone("7-1-2.xls");
   expect(job.state === "完了", `状態 ${job.state} ${job.result}`);
   await waitIdle();
   await page.waitForSelector("#resultCard:not([hidden])");
   const summary = await page.textContent("#resultSummary");
   expect(summary.includes("旧書式ページ数3") && summary.includes("新書式ページ数3") && summary.includes("24 件"), summary);
+  expect(summary.includes("かかった時間"), `かかった時間が無い: ${summary}`);
+  expect(await page.isHidden("#cancelJob"), "終わったのに中断ボタンが出ている");
+  const timingRows = await page.$$eval("#timingRows tr", (r) => r.map((x) => x.textContent));
+  for (const want of ["Excel の起動", "シート「作業標準１」を読む", "原紙の確認", "配置計画", "新書式へ書き込む", "保存"]) {
+    expect(timingRows.some((t) => t.includes(want)), `内訳に「${want}」が無い: ${timingRows.join(" / ")}`);
+  }
+  expect((await page.textContent("#timingCsv")).includes("転記時間.csv"), "CSV の場所が出ていない");
   const logRows = await page.locator("#logRows tr").count();
   expect(logRows === 153, `転記ログ ${logRows} 行(VBA 151 + システム行 2 のはず)`);
   const outs = await page.locator("#outRows tr").count();
@@ -266,6 +279,43 @@ await check("C16", "説明書(見つからないときは VBA と同じ文言)",
   const t = await toastAfter(() => page.click("#manual"));
   expect(t.includes("説明書ファイルが見つかりません") && t.includes("パス:"), t);
   return t;
+});
+await check("C18", "中断: 実行中に押す → 確かめる → 「中断」で終わり、出力は増えない", async () => {
+  const before = await page.locator("#outRows tr").count();
+  await page.fill("#source", path.join(work, "slow.xls"));
+  await page.click("#run");
+  await page.waitForFunction(() => !document.getElementById("cancelJob").hidden, null, { timeout: 5000 });
+  await page.waitForTimeout(1500);
+  expect((await page.textContent("#resultTitle")).includes("前回"), "実行中なのに結果欄が「転記が完了しました」");
+  // 中断ボタンは「転記実行」の隣
+  const runBox = await page.locator("#run").boundingBox(), cancelBox = await page.locator("#cancelJob").boundingBox();
+  expect(Math.abs(runBox.y - cancelBox.y) < 4 && cancelBox.x > runBox.x, "中断が転記実行の隣にない");
+  // 写真用に、試験で積もったお知らせを片付けてから撮る
+  await page.evaluate(() => document.querySelectorAll(".toast").forEach((t) => t.remove()));
+  await page.screenshot({ path: path.join(out, "C18_running.png"), fullPage: true });
+  // 1回目は確かめでやめる → 続いている
+  page.once("dialog", (d) => d.dismiss());
+  await page.click("#cancelJob");
+  await page.waitForTimeout(800);
+  const st = (await api("GET", "/api/jobs")).body;
+  expect(st.busy && !st.running[0].cancel_requested, `やめたのに中断された ${JSON.stringify(st.running[0] || {})}`);
+  // 2回目は中断する
+  let asked = "";
+  page.once("dialog", (d) => { asked = d.message(); d.accept(); });
+  await page.click("#cancelJob");
+  const job = await waitJobDone("slow.xls", 15000);
+  await waitIdle();
+  expect(asked.includes("中断しますか"), `確かめの文 ${asked}`);
+  expect(job.state === "中断", `状態 ${job.state} ${job.result}`);
+  expect(job.result.includes("中断しました") && job.result.includes("Excel は閉じました"), job.result);
+  expect(await page.isHidden("#cancelJob"), "中断のあとも中断ボタンが出ている");
+  const cls = await page.getAttribute("#jobResult", "class");
+  expect(cls.includes("status--warn"), `中断の色 ${cls}`);
+  expect((await page.textContent("#resultTitle")).includes("前回"), "結果欄が前回と分からない");
+  const after = await page.locator("#outRows tr").count();
+  expect(after === before, `出力が増えた ${before} → ${after}`);
+  await page.screenshot({ path: path.join(out, "C18_cancelled.png"), fullPage: true });
+  return job.result.replace(/\n/g, " / ");
 });
 await check("C17", "開き直しても前回の結果が出る", async () => {
   await go("/convert");

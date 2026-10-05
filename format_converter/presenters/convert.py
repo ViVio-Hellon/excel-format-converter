@@ -1,6 +1,6 @@
 """書式変換の画面(VBA frmMode)に渡す値と、操作。
 
-- 転記実行(btnRun_Click → Main_Transfer): 長い処理として走らせる
+- 転記実行(btnRun_Click → Main_Transfer): 長い処理として走らせる。「中断」を受け付ける(VBA には無い)
 - 出力の一覧・Excel で開く・フォルダを開く(VBA はマクロブックのシートに出していた)
 - 出力の削除(btnDelete_Click → DeleteTransferredSheets、D7: 出力フォルダのファイルを選んで消す)
 - 説明書(btnManual_Click → OpenManual)
@@ -122,16 +122,25 @@ def start(source_text: str, body: dict[str, Any], *, remember_folder: bool = Tru
         from .. import user_settings
         user_settings.save(config.KEY_SOURCE_DIR, str(src.parent))
 
-    def work(progress):
-        return service.convert(src, template, out_dir, opts, progress)
+    def work(progress, cancel):
+        return service.convert(src, template, out_dir, opts, progress, cancel)
 
     try:
-        job = jobs.get_registry().start(JOB_KIND, f"書式変換: {src.name}", work)
+        job = jobs.get_registry().start(JOB_KIND, f"書式変換: {src.name}", work, cancellable=True)
     except jobs.JobBusy as exc:
         return Result(False, f"{exc.running.label}を実行中です。終わってからもう一度押してください。", REFUSE_BUSY)
     trace.event("convert.start", f"転記を始めました: {src}",
                 data={"do_text": opts.do_text, "do_photo": opts.do_photo, "do_shape": opts.do_shape, "pitch": opts.pitch})
     return Result(True, f"転記を始めました: {src.name}", job=jobs_view.job_dict(job))
+
+
+def cancel() -> Result:
+    """走っている転記を中断する。Excel ブリッジは区切りで合図を見て、Excel を閉じてから止まる。"""
+    job = jobs.get_registry().request_cancel()
+    if job is None or job.kind != JOB_KIND:
+        return Result(False, "中断できる転記はありません(もう終わったか、まだ始まっていません)。", REFUSE_NOT_FOUND)
+    trace.event("convert.cancel", f"中断を受け付けました: {job.label}")
+    return Result(True, "中断を受け付けました。Excel を閉じてから止まります。", job=jobs_view.job_dict(job))
 
 
 _SAFE = re.compile(r'[\\/:*?"<>|]')

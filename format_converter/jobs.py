@@ -36,6 +36,7 @@ STATE_RUNNING = "running"
 STATE_DONE = "done"
 STATE_FAILED = "failed"
 STATE_INTERRUPTED = "interrupted"   # プロセスが落ちて結果が分からない
+STATE_CANCELLED = "cancelled"       # 利用者が「中断」を押して止めた
 
 # 覚えておく「最近終わったもの」の件数。
 # 画面に出すのは直近数件だが、続けて取り込み直したときの経緯が
@@ -88,6 +89,9 @@ class Job:
     error: str = ""
     # 通ってきた段。**新しい文言が来るたびに1つ増える**
     steps: list["Step"] = field(default_factory=list)
+    # 「中断」を受け付ける処理か / 中断を頼まれたか(止まるのは処理が合図を見たとき)
+    cancellable: bool = False
+    cancel_requested: bool = False
 
     @property
     def is_running(self) -> bool:
@@ -97,6 +101,10 @@ class Job:
     def elapsed_sec(self) -> float:
         end = self.finished_at or time.time()
         return max(0.0, end - self.started_at)
+
+
+class JobCancelled(RuntimeError):
+    """処理が中断の合図を見て止まった。文言は画面にそのまま出す。"""
 
 
 class JobBusy(RuntimeError):
@@ -114,6 +122,8 @@ class JobRegistry:
                  max_recent: int = MAX_RECENT) -> None:
         self._lock = threading.RLock()
         self._running: Optional[Job] = None
+        # 走っている処理への中断の合図(中断を受け付ける処理だけ)。ファイルには残さない
+        self._cancel: dict[str, threading.Event] = {}
         self._recent: list[Job] = []
         self._max_recent = max_recent
         self._store = store_path
@@ -151,9 +161,11 @@ class JobRegistry:
     # --------------------------------------------------------------
     # 実行
     # --------------------------------------------------------------
-    def start(self, kind: str, label: str,
-              work: Callable[[Callable[[int, str], None]], Any]) -> Job:
+    def start(self, kind: str, label: str, work: Callable[..., Any], *, cancellable: bool = False) -> Job:
         """別スレッドで走らせて、`Job` をすぐ返す。
+
+        `cancellable=True` なら `work(progress, cancel)` と呼ぶ。`cancel` は `threading.Event` で、
+        「中断」が押されると立つ。処理は区切りでそれを見て `JobCancelled` を投げる。
 
         `work` には進捗を伝える関数 `progress(pct, message)` が渡る。
         これは `data_sync` の `Progress` と同じ形なので、既存の処理を
@@ -166,8 +178,10 @@ class JobRegistry:
             if self._running is not None:
                 raise JobBusy(self._running)
             job = Job(id=uuid.uuid4().hex[:12], kind=kind, label=label,
-                      started_at=time.time(), message=f"{label}を準備しています")
+                      started_at=time.time(), message=f"{label}を準備しています", cancellable=cancellable)
             self._running = job
+            if cancellable:
+                self._cancel[job.id] = threading.Event()
             self._persist()
 
         log.info("開始: %s (%s) id=%s", label, kind, job.id)
@@ -175,10 +189,36 @@ class JobRegistry:
                          name=f"job-{kind}", daemon=True).start()
         return job
 
+    def request_cancel(self, job_id: str = "") -> Optional[Job]:
+        """走っている処理に中断を頼む。頼めたらその `Job`、頼めなければ None。
+
+        止まるのは処理が合図を見たとき(書式変換なら Excel を閉じてから)。
+        """
+        with self._lock:
+            job = self._running
+            if job is None or (job_id and job.id != job_id) or job.id not in self._cancel:
+                return None
+            if not job.cancel_requested:
+                job.cancel_requested = True
+                self._cancel[job.id].set()
+                self._progress(job, job.pct, "中断しています")
+                self._persist()
+                log.info("中断を受け付けました: %s id=%s", job.label, job.id)
+            return job
+
     def _run(self, job: Job, work) -> None:
+        progress = (lambda pct, message, ok=True: self._progress(job, pct, message, ok))
         try:
-            result = work(lambda pct, message, ok=True:
-                          self._progress(job, pct, message, ok))
+            if job.cancellable:
+                result = work(progress, self._cancel[job.id])
+            else:
+                result = work(progress)
+        except JobCancelled as exc:
+            log.info("中断: %s id=%s %s", job.label, job.id, exc)
+            from . import trace
+            trace.event("job.cancelled", f"{job.label}: {exc}", level="WARN",
+                        data={"kind": job.kind, "job": job.id})
+            self._finish(job, STATE_CANCELLED, ok=False, summary="", error=str(exc))
         except Exception as exc:                  # noqa: BLE001 - 画面に出して続ける
             log.exception("失敗: %s id=%s", job.label, job.id)
             from . import trace
@@ -255,6 +295,7 @@ class JobRegistry:
                     job.steps[-1].ok = False
             self._recent.insert(0, job)
             del self._recent[self._max_recent:]
+            self._cancel.pop(job.id, None)
             if self._running is job:
                 self._running = None
             self._persist()

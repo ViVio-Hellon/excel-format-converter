@@ -35,6 +35,17 @@ SHEET_LOG_BASE = "転記ログ"
 OLD_SHEET_PREFIX = ""
 OLD_SHEET_EXCLUDE = "改訂履歴|RA|危険源分析例|目次|表紙"
 
+
+def sheet_excluded(name: str) -> bool:
+    """GetOldPageSheets の除外: 除外名と一致または前方一致、または決まった頭が付いていない。
+
+    layout.select_page_sheets と、Excel ブリッジの読み取り(使わないシートは中身を読まない)が同じものを使う。
+    """
+    excludes = [e for e in OLD_SHEET_EXCLUDE.split("|") if e]
+    if any(name == e or name.startswith(e) for e in excludes):
+        return True
+    return bool(OLD_SHEET_PREFIX) and not name.startswith(OLD_SHEET_PREFIX)
+
 TPL_P1_ROW_FROM, TPL_P1_ROW_TO = 1, 29
 TPL_P2_ROW_FROM, TPL_P2_ROW_TO = 30, 52
 TPL_P1_ROWS = TPL_P1_ROW_TO - TPL_P1_ROW_FROM + 1   # 29

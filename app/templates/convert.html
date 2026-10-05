@@ -57,6 +57,8 @@
         </div>
         <div class="btn-row" style="margin-top:12px">
           <button class="btn btn--commit" type="button" id="run"><span class="gl">▶</span>転記実行</button>
+          <!-- 中断は押した「転記実行」の隣(右下に積もるお知らせに隠れない)。実行中だけ出る -->
+          <button class="btn btn--danger" type="button" id="cancelJob" hidden><span class="gl">■</span>中断</button>
         </div>
         <p class="why">原紙: {{ state.template }}<br>出力先: <span id="outDirText">{{ state.output_dir }}</span></p>
       </div>
@@ -72,7 +74,9 @@
     </header>
     <div class="pad">
       <div class="bar"><div class="bar__fill" id="jobBar"></div></div>
-      <p class="why" id="jobMessage"></p>
+      <p class="job-line"><span class="num job__elapsed" id="jobElapsed" title="始めてからの時間"></span>
+        <span class="why" id="jobMessage"></span></p>
+      <ol class="job-steps" id="jobSteps" aria-label="段ごとの時間"></ol>
       <p class="status" id="jobResult" hidden></p>
     </div>
   </section>
@@ -89,6 +93,14 @@
         <button class="btn btn--commit" type="button" id="openResult"><span class="gl">▸</span>Excel で開く</button>
         <button class="btn btn--find" type="button" id="openFolder">出力フォルダを開く</button>
       </div>
+      <details class="draft" id="timingBox" style="margin-top:8px">
+        <summary>時間の内訳</summary>
+        <table class="table timing">
+          <thead><tr><th>段</th><th class="num">秒</th></tr></thead>
+          <tbody id="timingRows"></tbody>
+        </table>
+        <p class="why" id="timingCsv"></p>
+      </details>
       <details class="draft" style="margin-top:8px">
         <summary>転記ログ(<span id="logCount">0</span> 行)── 出力ブックの「転記ログ」シートと同じ</summary>
         <div class="tablewrap tablewrap--log">
@@ -151,6 +163,17 @@
   #jobCard, #resultCard { margin-bottom:12px; }
   /* 失敗の理由は「何が・どこまで・cscript が何と言ったか」の行に分けて出る */
   #jobResult { white-space:pre-line; }
+  /* 経過時間は進み具合のすぐ下、いまの段の前 */
+  .job-line { display:flex; gap:10px; align-items:baseline; margin:6px 0 0; }
+  .job-line .job__elapsed { font-weight:600; font-variant-numeric:tabular-nums; }
+  .job-line .why { margin:0; }
+  /* 段ごとの時間(いまの段と、最近の段) */
+  .job-steps { list-style:none; margin:6px 0 0; padding:0; display:grid; gap:2px; font-size:.86rem; }
+  .job-steps li { display:grid; grid-template-columns:1.2em 1fr auto; gap:6px; align-items:baseline; }
+  .job-steps .s-run { color:var(--act-find, #0b6); font-weight:600; }
+  .job-steps .s-ng { color:var(--act-danger, #c33); }
+  .job-steps .sec { font-variant-numeric:tabular-nums; color:var(--muted); }
+  .timing td.num, .timing th.num { text-align:right; font-variant-numeric:tabular-nums; }
   .draft > summary { cursor:pointer; color:var(--muted); padding:6px 0; }
 </style>
 {% endblock %}

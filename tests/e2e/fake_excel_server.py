@@ -8,7 +8,9 @@ Excel の入っていない開発環境で、画面の操作を最後(結果・�
 差し替えるのは Excel を動かす2か所だけ(`excel_bridge.runner`):
 - read_book: ファイル名に分類No(7-1-2 / 7-3-1-1 / 11-3-1 / 14-5)が入っていれば
   tests/golden/grids の格子を返す。入っていなければ「開けません」。名前に noscript が入っていれば、
-  本物の read_book に「cscript が何も動かさず終了コード 0 で終わった」を渡す(画面に出る手がかりを見る)
+  本物の read_book に「cscript が何も動かさず終了コード 0 で終わった」を渡す(画面に出る手がかりを見る)。
+  名前に slow が入っていれば、20 秒かけて読む(その間に「中断」を押す試験のため)
+- どちらも bridge.vbs と同じ段(step)を報告し、段ごとの時間を timings に足す。中断の合図を見る
 - apply_plan: 配置計画を原紙の模型に当て(tests/sheet_replay.py)、値だけの .xlsx を保存する。
   写真・図は全部「成功」とする
 環境変数 FAKE_EXCEL_DELAY(秒)で、それぞれに待ち時間を入れられる(進み具合の表示を見るため)。
@@ -42,26 +44,68 @@ _REAL_READ_BOOK = runner.read_book
 NO_SCRIPT_STDERR = "入力エラー: 拡張子 \".vbs\" のスクリプト エンジンがありません。"
 
 
-def fake_read_book(path: Path, **_kw):
-    time.sleep(DELAY)
+def _steps(steps: list[str], on_step, cancel, timings, phase: str, per_step: float, names=None) -> None:
+    """bridge.vbs の段を真似て報告する。中断の合図が立てば、Excel を閉じたことにして止まる。"""
+    from format_converter.timing import bridge_rows
+    done = []
+    for st in steps:
+        if cancel is not None and cancel.is_set():
+            if timings is not None:
+                timings.rows.extend(bridge_rows(done, sum(x[1] for x in done), phase, names))
+            raise runner.BridgeCancelled(("旧書式ブックの読み取り" if phase == "read" else "新書式への書き込み")
+                                         + "を中断しました。Excel は閉じました。")
+        if on_step:
+            on_step(st)
+        time.sleep(per_step)
+        done.append((st, per_step))
+    if timings is not None:
+        timings.rows.extend(bridge_rows(done, sum(x[1] for x in done), phase, names))
+
+
+def fake_read_book(path: Path, *, on_step=None, cancel=None, timings=None, **_kw):
     if "noscript" in Path(path).name:
+        import io
         from unittest import mock
-        done = mock.Mock(returncode=0, stdout=b"", stderr=NO_SCRIPT_STDERR.encode("cp932"))
+
+        class Ended:                       # 何も動かさずに終わった cscript
+            stdout = io.BytesIO(b"")
+            stderr = io.BytesIO(NO_SCRIPT_STDERR.encode("cp932"))
+            returncode = 0
+
+            def wait(self, timeout=None):
+                return 0
+
+            def kill(self):
+                pass
         with mock.patch.object(runner, "cscript_path", return_value="cscript.exe"), \
-                mock.patch.object(runner.subprocess, "run", return_value=done):
+                mock.patch.object(runner.subprocess, "Popen", return_value=Ended()):
             return _REAL_READ_BOOK(Path(path))
     if not Path(path).is_file():
         raise runner.BridgeError(f"アクセス許可がないか、ファイルが存在しないため参照できません。\n{path}")
+    slow = "slow" in Path(path).name
     for code in CODES:
-        if code in Path(path).name:
-            return book_from_dict(load(f"grids/{code}.json"))
+        if code in Path(path).name or slow:
+            grid = load(f"grids/{code if not slow else '7-1-2'}.json")
+            n = len(grid["sheets"])
+            steps = ["start read", "start excel", f"open {Path(path).name}", "create book.tsv",
+                     *[f"read sheet {i}/{n}" for i in range(1, n + 1)], "stop excel", "done"]
+            per = (20.0 if slow else DELAY) / len(steps)
+            if slow:
+                steps[4:4] = [f"read sheet 1/{n}"] * 40          # 同じ段のまま長く読む
+                per = 20.0 / len(steps)
+            _steps(steps, on_step, cancel, timings, "read", per,
+                   {i + 1: sh["name"] for i, sh in enumerate(grid["sheets"])})
+            return book_from_dict(grid)
+    time.sleep(DELAY)
     raise runner.BridgeError("旧書式ブックの読み取りに失敗しました(終了コード 5)。ブックを開けませんでした。"
                              "(試験: 分類No の入っていないファイル名)")
 
 
-def fake_apply_plan(plan, template, old_book, out_path: Path, **_kw):
+def fake_apply_plan(plan, template, old_book, out_path: Path, *, on_step=None, cancel=None, timings=None, **_kw):
     import xlsx_writer
-    time.sleep(DELAY)
+    steps = ["start apply", "start excel", "read plan", "open 原紙", "copy template", "run plan", "plan 100/200",
+             f"save {out_path.name}", "stop excel", "done"]
+    _steps(steps, on_step, cancel, timings, "apply", DELAY / len(steps))
     sheet = ReplaySheet(load("template.json")).apply(plan.ops)
     cells = {parse(a): v for a, v in sheet.value_map().items()}
     max_r = max(r for r, _ in cells) if cells else 1

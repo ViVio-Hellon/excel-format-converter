@@ -11,12 +11,14 @@ JOB_STATE_LABEL = {
     jobs.STATE_DONE: "完了",
     jobs.STATE_FAILED: "失敗",
     jobs.STATE_INTERRUPTED: "中断",
+    jobs.STATE_CANCELLED: "中断",
 }
 JOB_STATE_KIND = {
     jobs.STATE_RUNNING: "run",
     jobs.STATE_DONE: "ok",
     jobs.STATE_FAILED: "ng",
     jobs.STATE_INTERRUPTED: "warn",
+    jobs.STATE_CANCELLED: "warn",
 }
 LANE_LIMIT = 6
 _STEP_TAIL = re.compile(r"\s*を?[^\sを]{0,8}?(?:中|しています)[.。…]*\s*$")
@@ -63,6 +65,7 @@ def job_dict(job: Optional[jobs.Job]) -> Optional[dict[str, Any]]:
         "summary": job.summary, "error": job.error,
         "elapsed_sec": round(job.elapsed_sec, 1), "running": job.is_running,
         "steps": lane_steps(job.steps), "steps_total": len(job.steps),
+        "cancellable": job.cancellable, "cancel_requested": job.cancel_requested,
     }
 
 

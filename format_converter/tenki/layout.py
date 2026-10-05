@@ -48,14 +48,11 @@ def select_page_sheets(book: Book) -> list[PageSheet]:
 
     並べ替えは VBA と同じ単純選択ソート(同じ番号の並びも VBA と同じになる)。
     """
-    excludes = [e for e in rules.OLD_SHEET_EXCLUDE.split("|") if e]
     pages: list[PageSheet] = []
     for sh in book.sheets:
         if not sh.visible:
             continue
-        if any(sh.name == e or sh.name.startswith(e) for e in excludes):
-            continue
-        if rules.OLD_SHEET_PREFIX and not sh.name.startswith(rules.OLD_SHEET_PREFIX):
+        if rules.sheet_excluded(sh.name):
             continue
         no, how = page_number_from_sheet(sh, len(pages) + 1)
         pages.append(PageSheet(sh, no, how))

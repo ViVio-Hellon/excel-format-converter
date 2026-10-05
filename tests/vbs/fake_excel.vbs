@@ -33,6 +33,8 @@ Const FAKE_MAX_COL = 16384
 Dim fakeClip: Set fakeClip = Nothing
 Dim fakeNextId: fakeNextId = 0
 Dim fakeWideSpace: fakeWideSpace = ""
+' how many questions bridge.vbs asked "Excel" (each is a slow cross-process call in real Excel)
+Dim fakeCalls: fakeCalls = 0
 Dim fakeWideDigits: fakeWideDigits = ""
 
 Function FakeNewId()
@@ -154,6 +156,7 @@ Class FakeCount
 End Class
 
 Class FakeExcel
+  Public Hwnd
   Public Visible
   Public DisplayAlerts
   Public ScreenUpdating
@@ -165,8 +168,10 @@ Class FakeExcel
   Private Sub Class_Initialize()
     Set Workbooks = New FakeWorkbooks
     Set ActiveWorkbook = Nothing
+    Hwnd = 0
   End Sub
   Public Sub Quit()
+    WScript.Echo "fake_calls" & vbTab & fakeCalls
   End Sub
 End Class
 
@@ -329,6 +334,7 @@ Class FakeSheet
 
   ' ---- what bridge.vbs calls
   Public Property Get UsedRange()
+    fakeCalls = fakeCalls + 1
     If IsArray(usedFixed) Then
       Set UsedRange = FakeRangeOf(Me, usedFixed(0), usedFixed(1), usedFixed(2), usedFixed(3))
       Exit Property
@@ -349,9 +355,11 @@ Class FakeSheet
     Set UsedRange = FakeRangeOf(Me, r1, c1, r2, c2)
   End Property
   Public Function Cells(r, c)
+    fakeCalls = fakeCalls + 1
     Set Cells = FakeRangeOf(Me, r, c, r, c)
   End Function
   Public Function Range(spec)
+    fakeCalls = fakeCalls + 1
     Dim parts: parts = Split(Replace(spec, "$", ""), ":")
     Dim a, b
     a = FakeParseRef(parts(0))
@@ -731,6 +739,7 @@ Class FakeRange
     IsOneCell = (Row = LastRow And Column = LastColumn)
   End Function
   Public Property Get Value()
+    fakeCalls = fakeCalls + 1
     If IsOneCell() Then
       Value = Sheet.ValueAt(Row, Column)
       Exit Property
@@ -757,12 +766,14 @@ Class FakeRange
     If IsEmpty(v) Then Text = "" Else Text = CStr(v)
   End Property
   Public Property Get Font()
+    fakeCalls = fakeCalls + 1
     Dim o: Set o = New FakeFont
     o.Init Me
     Set Font = o
   End Property
   ' True when every cell is merged, False when none is, Null when some are
   Public Property Get MergeCells()
+    fakeCalls = fakeCalls + 1
     Dim r, c, n, m: n = 0: m = 0
     For r = Row To LastRow
       For c = Column To LastColumn
@@ -779,6 +790,7 @@ Class FakeRange
     End If
   End Property
   Public Property Get MergeArea()
+    fakeCalls = fakeCalls + 1
     Dim m: m = Sheet.MergeOf(Row, Column)
     If IsArray(m) Then Set MergeArea = FakeRangeOf(Sheet, m(0), m(1), m(2), m(3)) Else Set MergeArea = Me
   End Property
@@ -819,20 +831,42 @@ Class FakeFont
     Set rg = r
   End Sub
   Public Property Get Bold()
-    Bold = rg.Sheet.FontAt(rg.Row, rg.Column, "bold")
+    Bold = Common("bold")
   End Property
   Public Property Let Bold(v)
     SetAll "bold", v
   End Property
   Public Property Get Color()
-    Color = rg.Sheet.FontAt(rg.Row, rg.Column, "color")
+    Color = Common("color")
   End Property
   Public Property Let Color(v)
     SetAll "color", v
   End Property
   Public Property Get Name()
-    Name = rg.Sheet.FontAt(rg.Row, rg.Column, "name")
+    Name = Common("name")
   End Property
+  ' the value every cell of the range shares, or Null when they differ (or one cell is mixed)
+  Private Function Common(what)
+    fakeCalls = fakeCalls + 1
+    Dim r, c, v, first, out: first = True
+    out = Null
+    For r = rg.Row To rg.LastRow
+      For c = rg.Column To rg.LastColumn
+        v = rg.Sheet.FontAt(r, c, what)
+        If IsNull(v) Then
+          Common = Null
+          Exit Function
+        End If
+        If first Then
+          out = v: first = False
+        ElseIf v <> out Then
+          Common = Null
+          Exit Function
+        End If
+      Next
+    Next
+    Common = out
+  End Function
   Public Property Let Name(v)
     SetAll "name", v
   End Property
