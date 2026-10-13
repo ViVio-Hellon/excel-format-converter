@@ -6,6 +6,8 @@
   grids/<分類No>.json   旧書式ブックの格子。Excel ブリッジ(read)が返すものと同じ形
   template.json         原紙「作業標準」の格子(値・結合・太字・色・表示形式 @)
   expected/<分類No>.json VBA 実出力(転記結果の全セル値・Meiryo UI のセルの書体・結合・印刷範囲・改ページ・転記ログ)
+  predicted/<名前>.json  VBA 実出力がまだ無い旧書式(EXTRA)について、VBA の手順を写した試算(vba_sim)の
+                         書き込み・転記ログ・新ページ数。VBA 実出力が届いたら expected に移す
 
 テスト本体は標準ライブラリだけで動く(この JSON だけを読む)。
 """
@@ -17,6 +19,8 @@ HERE = Path(__file__).resolve().parent
 FX = HERE / "fixtures"
 OUT = HERE.parent / "tests" / "golden"
 CODES = ("7-1-2", "7-3-1-1", "11-3-1", "14-5")
+# VBA 実出力がまだ無い旧書式(2026-10-13 受領)。「切断機点検」は受け取ったファイル名が読めなかったので、作業名から
+EXTRA = ("9-1-1-3", "9-5", "切断機点検")
 
 
 def cstr(v, t, datemode):
@@ -111,4 +115,13 @@ if __name__ == "__main__":
     for code in CODES:
         dump(xls_grid(FX / "old" / f"{code}.xls"), OUT / "grids" / f"{code}.json")
         dump(xlsx_expected(FX / "vba_output" / f"{code}.xlsx"), OUT / "expected" / f"{code}.json")
+    sys.path.insert(0, str(HERE))
+    import vba_sim
+    for code in EXTRA:
+        dump(xls_grid(FX / "old" / f"{code}.xls"), OUT / "grids" / f"{code}.json")
+        sim = vba_sim.run_book(str(FX / "old" / f"{code}.xls"))
+        log = [[None if x in ("", 0) else (f"{x}行目" if i == 4 and isinstance(x, int) else x)
+                for i, x in enumerate(r[:5])] for r in sim["log"]]
+        dump(dict(source="vba_sim(VBA の手順を写した試算。VBA 実出力ではない)", new_pages=sim["newPages"],
+                  writes={k: v[0] for k, v in sim["cells"].items()}, log=log), OUT / "predicted" / f"{code}.json")
     print("written", OUT)
