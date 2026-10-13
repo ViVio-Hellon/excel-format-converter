@@ -143,6 +143,7 @@ code{overflow-wrap:anywhere}
     <li><a href="#s17"><span class="num">18</span>一通りの試験（0.1.2）</a></li>
     <li><a href="#s18"><span class="num">19</span>Windows で読めなかった件（0.1.3・0.1.4）</a></li>
     <li><a href="#s19"><span class="num">20</span>速さ・中断・時間の測定（0.2.0）</a></li>
+    <li><a href="#s20"><span class="num">21</span>追加の旧書式3冊</a></li>
   </ol>
 </nav>
 
@@ -1464,6 +1465,26 @@ flowchart LR
     <li>長めのブックで転記を始めてすぐ「中断」を押し、「中断」で終わることを確かめる。タスクマネージャーに Excel が残っていないかも見る</li>
     <li>何回か転記したら、<code>転記時間.csv</code> を送っていただければ、さらに速くできる段を探します</li>
   </ol>
+</section>
+
+<section id="s20">
+  <h2><span class="num">21</span>追加の旧書式 3 冊（2026-10-13 受領）</h2>
+  <p>VBA の実出力はまだ無いので、VBA の手順を写した試算（golden の 4 冊で VBA 実出力と一致を確かめたもの）と突き合わせました。3 冊とも一致しました。偽の Excel を使った Excel ブリッジの読み取り・書き込みも、3 冊とも最後まで通りました。</p>
+  <div class="tbl"><table>
+    <thead><tr><th>旧書式</th><th>使うシート</th><th>新書式</th><th>書き込み</th><th>転記ログ</th><th>試算との照合</th></tr></thead>
+    <tbody>
+      <tr><td>9-1-1-3 サークル搬入作業</td><td>作業標準（RA は使わない）</td><td>1 ページ</td><td>38 セル</td><td>61 行</td><td><span class="pill ok">一致</span></td></tr>
+      <tr><td>9-5 サークル結束、搬出作業</td><td>作業標準</td><td>2 ページ</td><td>42 セル</td><td>73 行</td><td><span class="pill ok">一致</span></td></tr>
+      <tr><td>切断機点検・給油作業（ファイル名が読めなかったので作業名で呼ぶ）</td><td>切断機点検１・２</td><td>3 ページ</td><td>116 セル</td><td>163 行</td><td><span class="pill ok">一致</span></td></tr>
+    </tbody>
+  </table></div>
+  <h3>手直しが要る点（VBA と同じ）</h3>
+  <ul>
+    <li>3 冊とも「危険度レベル」は見つからず、空欄になります。旧書式では、作業手順の文の中に「リスクレベル２」などと書かれています</li>
+    <li>切断機点検は、分類No・区分・工程が旧書式の側で空欄です</li>
+    <li>9-5 の分類No は「9ー５」（長音記号）のまま写ります</li>
+  </ul>
+  <p>この 3 冊は試験に入れたので、今後の直しで転記の結果が変わればすぐ分かります。VBA で転記した出力を送っていただければ、VBA の実出力との照合（golden）に移します。</p>
 </section>
 
 <footer>作業標準転記（VBA）解析報告 / 2026-10-05（0.2.0）/ 解析対象 VBA 5 ファイル・3,147 行、原紙1冊、旧書式4冊、VBA 実出力4冊</footer>
