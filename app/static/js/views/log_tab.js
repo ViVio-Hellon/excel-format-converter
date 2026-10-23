@@ -143,7 +143,7 @@ export function render(log) {
   el.problem.hidden = !log.problem;
   el.problem.textContent = log.problem || "";
   el.keep.value = log.keep_days;
-  el.file.textContent = `この PC のファイル: ${log.file}(ほかに format_converter_${log.pc}_日付.log = 開発者向けの詳しいログ)`;
+  el.file.textContent = `この PC のファイル: ${log.file}(ほかに ${log.text_file} = 開発者向けの詳しいログ)`;
   const n = log.errors_today, w = log.warns_today;
   el.today.className = `lv lv--${n ? "ng" : w ? "warn" : "ok"}`;
   el.today.textContent = n || w ? `今日: エラー ${n} / 断り ${w}` : "今日は問題なし";

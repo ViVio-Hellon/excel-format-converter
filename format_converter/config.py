@@ -19,8 +19,19 @@ from . import app_config
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# ログの置き場所(利用者ごとのローカル領域)
-LOG_DIR = Path(os.environ.get("FORMAT_CONVERTER_LOG_DIR", str(app_config.local_dir("logs"))))
+# ツール名。記録の置き場所に作るフォルダの名前と、記録のファイル名の頭に使う。
+# 共有フォルダを置き場所にすると、ほかのツールの記録と同じ場所に並ぶ ── フォルダとファイル名の両方で、
+# 取り出したあとも開かずにどのツールのものか分かるようにする
+TOOL_NAME = str(app_config.load()["local_dir_name"])
+
+
+def log_dir_for(base: Path) -> Path:
+    """設定した記録の置き場所 → 実際に書くフォルダ(`<置き場所>/<ツール名>`)。"""
+    return Path(base) / TOOL_NAME
+
+
+# ログの置き場所(既定は利用者ごとのローカル領域)。環境変数は置き場所(ツール名のフォルダの上)を指す
+LOG_DIR = log_dir_for(Path(os.environ.get("FORMAT_CONVERTER_LOG_DIR", str(app_config.local_dir("logs")))))
 DEFAULT_LOG_DIR = LOG_DIR
 
 # 利用者設定(VBA のレジストリの代替)。**リポジトリの中には置かない**

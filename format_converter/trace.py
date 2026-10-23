@@ -5,7 +5,7 @@
 何が返り・その前に何があったか」を後から組み立てられなかった。断り(422/409)は
 1 行も残らず、思わぬエラーは Flask の中に消えていた。
 
-【何を残すか】1 行 = 1 つの出来事(JSON)。ファイルは `記録_<PC名>_YYYYMMDD.jsonl`。
+【何を残すか】1 行 = 1 つの出来事(JSON)。ファイルは `<ツール名>/<ツール名>_記録_<PC名>_YYYYMMDD.jsonl`。
 共有フォルダに置いても PC ごとにファイルが分かれる(同じファイルを取り合わない)。
 
     t     時刻(ミリ秒まで)        lv    INFO / WARN / ERROR
@@ -43,7 +43,7 @@ from typing import Any, Iterable, Optional
 from . import config
 
 _lock = threading.Lock()
-PREFIX = "記録_"
+PREFIX = f"{config.TOOL_NAME}_記録_"
 SUFFIX = ".jsonl"
 SECRET = re.compile(r"pass|token|secret", re.IGNORECASE)
 # 文の中の URL に付いた起動トークン(JavaScript のスタックに画面の URL が出る)
@@ -271,15 +271,13 @@ def chain(rid: str, *, minutes: int = 15, days: int = 30) -> dict[str, Any]:
 
 
 def cleanup(keep_days: int) -> int:
-    """この PC の古い記録を消す(記録・format_converter_*.log・取り込み診断)。消した数。"""
+    """この PC の古い記録を消す(記録・<ツール名>_*.log)。消した数。"""
     if keep_days <= 0:
         return 0
     limit = (date.today() - timedelta(days=keep_days)).strftime("%Y%m%d")
     me = pc_name()
     pats = [re.compile(rf"^{PREFIX}{re.escape(me)}_(\d{{8}}){re.escape(SUFFIX)}$"),
-            re.compile(rf"^format_converter_{re.escape(me)}_(\d{{8}})\.log$"),
-            re.compile(r"^format_converter_(\d{8})\.log$"),
-            re.compile(rf"^取り込み診断_{re.escape(me)}_(\d{{8}})\.log$")]
+            re.compile(rf"^{re.escape(config.TOOL_NAME)}_{re.escape(me)}_(\d{{8}})\.log$")]
     gone = 0
     try:
         for p in config.LOG_DIR.iterdir():

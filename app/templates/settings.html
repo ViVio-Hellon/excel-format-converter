@@ -198,7 +198,7 @@
               <input class="input" id="logKeepDays" type="number" min="0" max="3650" step="1" style="width:6em" value="{{ view.log.keep_days }}">
               <span class="why" style="margin:0">0 = 消さない。起動したときに、<b>この PC の</b>古い記録だけ消します</span>
             </div>
-            <p class="why" id="logFile">この PC のファイル: {{ view.log.file }}(ほかに format_converter_{{ view.log.pc }}_日付.log = 開発者向けの詳しいログ)</p>
+            <p class="why" id="logFile">この PC のファイル: {{ view.log.file }}(ほかに {{ view.log.text_file }} = 開発者向けの詳しいログ)</p>
             <div class="btn-row" style="margin-top:8px">
               <button class="btn btn--commit" type="button" id="saveLog">記録の設定を保存</button>
               <button class="btn btn--find" type="button" id="openLog" {% if not view.log.can_open %}hidden{% endif %}>フォルダを開く</button>

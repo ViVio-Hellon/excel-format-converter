@@ -18,7 +18,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterator, Optional
 
-CSV_NAME = "転記時間.csv"
+from . import config
+
+# 記録の置き場所の <ツール名> フォルダに置く。名前にもツール名を入れる(取り出しても分かる)
+CSV_NAME = f"{config.TOOL_NAME}_転記時間.csv"
 
 # CSV の列(1回1行)。段はこのどれかに足し込む
 COLUMNS = [

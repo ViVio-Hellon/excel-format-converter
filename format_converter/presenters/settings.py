@@ -9,6 +9,7 @@ import os
 import platform
 import socket
 import sys
+from datetime import date
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Optional
@@ -214,6 +215,7 @@ def log_state() -> dict[str, Any]:
     today = trace.read(1, only_problems=True, limit=2000)
     return {"dir": text, "dir_real": str(actual), "dir_default": str(config.DEFAULT_LOG_DIR), "dir_state": state,
             "problem": problem, "keep_days": keep, "pc": trace.pc_name(), "file": trace.file_for().name,
+            "text_file": logging_utils.log_path_for(date.today()).name,
             "errors_today": sum(1 for r in today if r.get("lv") == "ERROR"),
             "warns_today": sum(1 for r in today if r.get("lv") == "WARN"), "can_open": os.name == "nt"}
 
