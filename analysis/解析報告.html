@@ -144,6 +144,7 @@ code{overflow-wrap:anywhere}
     <li><a href="#s18"><span class="num">19</span>Windows で読めなかった件（0.1.3・0.1.4）</a></li>
     <li><a href="#s19"><span class="num">20</span>速さ・中断・時間の測定（0.2.0）</a></li>
     <li><a href="#s20"><span class="num">21</span>追加の旧書式3冊</a></li>
+    <li><a href="#s21"><span class="num">22</span>記録の置き場所とファイル名（0.2.1）</a></li>
   </ol>
 </nav>
 
@@ -1485,6 +1486,19 @@ flowchart LR
     <li>9-5 の分類No は「9ー５」（長音記号）のまま写ります</li>
   </ul>
   <p>この 3 冊は試験に入れたので、今後の直しで転記の結果が変わればすぐ分かります。VBA で転記した出力を送っていただければ、VBA の実出力との照合（golden）に移します。</p>
+</section>
+
+<section id="s21">
+  <h2><span class="num">22</span>記録の置き場所とファイル名（0.2.1）</h2>
+  <p>共有フォルダを記録の置き場所にすると、ほかのツールの記録と同じ場所に並び、どのツールのものか開かないと分かりませんでした。しかも db-viewer と記録のファイル名（<code>記録_&lt;PC名&gt;_日付.jsonl</code>）が同じで、1 つのファイルに書き混ざっていました。0.2.1 から、ツール名をフォルダとファイル名の両方に入れます。</p>
+  <pre style="white-space:pre-wrap;overflow-wrap:anywhere">&lt;記録の置き場所&gt;\ExcelFormatConverter\
+    ExcelFormatConverter_記録_&lt;PC名&gt;_YYYYMMDD.jsonl   … 記録（記録番号・なぜなぜ分析）
+    ExcelFormatConverter_&lt;PC名&gt;_YYYYMMDD.log           … 開発者向けの詳しいログ
+    ExcelFormatConverter_転記時間.csv                  … 1 回ごとの時間</pre>
+  <ul>
+    <li>以前の場所・名前の記録は消さずに残します（新しい版は読みません）。古い記録の掃除は、このツールの新しい名前のものだけです</li>
+    <li>db-viewer にも同じ直しが要ります（<code>DBViewer\DBViewer_記録_…</code> など）。db-viewer は別のブランチで作業が進んでいるので、そちらでの直しを待っています</li>
+  </ul>
 </section>
 
 <footer>作業標準転記（VBA）解析報告 / 2026-10-05（0.2.0）/ 解析対象 VBA 5 ファイル・3,147 行、原紙1冊、旧書式4冊、VBA 実出力4冊</footer>
