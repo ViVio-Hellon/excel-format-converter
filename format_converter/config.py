@@ -19,20 +19,37 @@ from . import app_config
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# ツール名。記録の置き場所に作るフォルダの名前と、記録のファイル名の頭に使う。
-# 共有フォルダを置き場所にすると、ほかのツールの記録と同じ場所に並ぶ ── フォルダとファイル名の両方で、
-# 取り出したあとも開かずにどのツールのものか分かるようにする
-TOOL_NAME = str(app_config.load()["local_dir_name"])
+# ツールID(ログの置き場所と名前の決まり。日報複合ツールに合わせる):
+#   <ログの出力パス>/<ツールID>/ に書き、ファイル名は必ず「<ツールID>_」で始めて PC 名を入れる。
+#   出力パスを決めていない・届かないときは、この端末のローカルの logs/<ツールID>/ に同じ形で書く。
+# ほかのツール(dbviewer・nippou・kanban・inspection …)のフォルダとファイルは読まない・消さない
+TOOL_ID = "formatconverter"
+# 前の場所・前の名前(移さない・消さない・もう書かない。画面で読む・探す・片付けるときは自分のものを見る)
+#   0.1.0〜0.2.0: <出力パス>/記録_<PC>_日付.jsonl(db-viewer と同じ名前の1ファイル)・format_converter_<PC>_日付.log
+#   0.2.1      : <出力パス>/ExcelFormatConverter/ExcelFormatConverter_記録_<PC>_日付.jsonl など
+LEGACY_TOOL_DIR = "ExcelFormatConverter"
+LEGACY_SHARED_VERSIONS = ("0.1.0", "0.1.1", "0.1.2", "0.1.3", "0.1.4", "0.2.0")
 
 
 def log_dir_for(base: Path) -> Path:
-    """設定した記録の置き場所 → 実際に書くフォルダ(`<置き場所>/<ツール名>`)。"""
-    return Path(base) / TOOL_NAME
+    """ログの出力パス → 実際に書くフォルダ(`<出力パス>/<ツールID>`)。"""
+    return Path(base) / TOOL_ID
 
 
-# ログの置き場所(既定は利用者ごとのローカル領域)。環境変数は置き場所(ツール名のフォルダの上)を指す
-LOG_DIR = log_dir_for(Path(os.environ.get("FORMAT_CONVERTER_LOG_DIR", str(app_config.local_dir("logs")))))
+# この端末のローカルの logs(出力パスを決めていない・届かないときの置き場所の上)。環境変数はこの上を指す
+LOCAL_LOG_BASE = Path(os.environ.get("FORMAT_CONVERTER_LOG_DIR", str(app_config.local_dir("logs"))))
+LOG_DIR = log_dir_for(LOCAL_LOG_BASE)
 DEFAULT_LOG_DIR = LOG_DIR
+
+
+def legacy_log_dirs() -> list[Path]:
+    """前の版がこのツールのログを書いた場所(いまの出力パスと、ローカルの logs の両方)。"""
+    out: list[Path] = []
+    for base in (LOG_DIR.parent, LOCAL_LOG_BASE):
+        for d in (base, base / LEGACY_TOOL_DIR):
+            if d not in out and d != LOG_DIR:
+                out.append(d)
+    return out
 
 # 利用者設定(VBA のレジストリの代替)。**リポジトリの中には置かない**
 USER_CONFIG_PATH = Path(os.environ.get(

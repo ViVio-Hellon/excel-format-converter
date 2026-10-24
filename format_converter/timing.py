@@ -5,7 +5,7 @@
   Timer(真夜中からの秒)の差で測る(Python が受け取った時刻ではないので、出力が遅れて届いても狂わない)
 - Python の段: 原紙の確認・配置計画など。`measure()` で囲む
 
-結果は画面(結果欄の「かかった時間」)と、記録の場所の `転記時間.csv`(1回1行、Excel で開ける)に残す。
+結果は画面(結果欄の「かかった時間」)と、ログの置き場所の `formatconverter_転記時間_<PC名>.csv`(1回1行、Excel で開ける)に残す。
 失敗・中断したときも、そこまでの時間を残す。
 """
 from __future__ import annotations
@@ -20,8 +20,10 @@ from typing import Any, Iterator, Optional
 
 from . import config
 
-# 記録の置き場所の <ツール名> フォルダに置く。名前にもツール名を入れる(取り出しても分かる)
-CSV_NAME = f"{config.TOOL_NAME}_転記時間.csv"
+def csv_name() -> str:
+    """`formatconverter_転記時間_<PC名>.csv`(ログの決まり: ツールIDで始め、PC 名を入れる)。"""
+    from .trace import pc_name
+    return f"{config.TOOL_ID}_転記時間_{pc_name()}.csv"
 
 # CSV の列(1回1行)。段はこのどれかに足し込む
 COLUMNS = [
@@ -150,7 +152,7 @@ def _sheet_index(step: str) -> int:
 def write_csv(folder: Path, timings: Timings, *, outcome: str, source: str, old_pages: int = 0,
               new_pages: int = 0, shapes: int = 0, version: str = "") -> Optional[Path]:
     """`転記時間.csv` に1行足す(無ければ見出しから作る)。書けなくても転記は止めない。"""
-    path = folder / CSV_NAME
+    path = folder / csv_name()
     cols = timings.by_column()
     head = ["日時", "結果", "旧書式ブック", "合計秒", *[label for _, label in COLUMNS],
             "読んだシート", "飛ばしたシート", "読んだセル", "旧ページ", "新ページ", "写真・図", "版"]

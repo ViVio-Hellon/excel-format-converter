@@ -5,7 +5,9 @@
 何が返り・その前に何があったか」を後から組み立てられなかった。断り(422/409)は
 1 行も残らず、思わぬエラーは Flask の中に消えていた。
 
-【何を残すか】1 行 = 1 つの出来事(JSON)。ファイルは `<ツール名>/<ツール名>_記録_<PC名>_YYYYMMDD.jsonl`。
+【何を残すか】1 行 = 1 つの出来事(JSON)。ファイルは `formatconverter/formatconverter_記録_<PC名>_YYYYMMDD.jsonl`。
+前の版の場所・名前の記録も読む(`config.legacy_log_dirs`)。0.2.0 までの `記録_<PC名>_日付.jsonl` は db-viewer と同じ
+名前の1ファイルだったので、このツールの版が書いた行だけを拾い、消さない。
 共有フォルダに置いても PC ごとにファイルが分かれる(同じファイルを取り合わない)。
 
     t     時刻(ミリ秒まで)        lv    INFO / WARN / ERROR
@@ -43,7 +45,9 @@ from typing import Any, Iterable, Optional
 from . import config
 
 _lock = threading.Lock()
-PREFIX = f"{config.TOOL_NAME}_記録_"
+PREFIX = f"{config.TOOL_ID}_記録_"
+LEGACY_PREFIXES = (f"{config.LEGACY_TOOL_DIR}_記録_",)      # 0.2.1(このツールだけのファイル)
+SHARED_LEGACY_PREFIX = "記録_"                               # 0.2.0 まで(db-viewer と同じ名前)
 SUFFIX = ".jsonl"
 SECRET = re.compile(r"pass|token|secret", re.IGNORECASE)
 # 文の中の URL に付いた起動トークン(JavaScript のスタックに画面の URL が出る)
@@ -160,6 +164,7 @@ def event(ev: str, msg: str = "", *, level: str = "INFO", data: Any = None,
         rec.update({k: v for k, v in fields.items() if v is not None})
         rec["pc"] = pc_name()
         rec["ver"] = _version()
+        rec["tool"] = config.TOOL_ID
         if msg:
             rec["msg"] = summarize(str(msg))
         if data is not None:
@@ -181,28 +186,64 @@ def event(ev: str, msg: str = "", *, level: str = "INFO", data: Any = None,
 # ------------------------------------------------------------------
 # 読む(設定「記録」の画面)
 # ------------------------------------------------------------------
-_NAME = re.compile(rf"^{PREFIX}(?P<pc>.+)_(?P<day>\d{{8}}){re.escape(SUFFIX)}$")
+def _name_pattern(prefix: str) -> "re.Pattern[str]":
+    return re.compile(rf"^{re.escape(prefix)}(?P<pc>.+)_(?P<day>\d{{8}}){re.escape(SUFFIX)}$")
+
+
+_NAME = _name_pattern(PREFIX)
+_LEGACY_NAMES = [_name_pattern(p) for p in LEGACY_PREFIXES]
+_SHARED_LEGACY_NAME = _name_pattern(SHARED_LEGACY_PREFIX)
+
+
+def _match(path: Path) -> "Optional[re.Match[str]]":
+    for pat in (_NAME, *_LEGACY_NAMES, _SHARED_LEGACY_NAME):
+        m = pat.match(path.name)
+        if m:
+            return m
+    return None
 
 
 def pc_of(path: Path) -> str:
-    """記録ファイルの名前から PC 名。"""
-    m = _NAME.match(path.name)
+    """記録ファイルの名前から PC 名(前の版の名前も)。"""
+    m = _match(path)
     return m.group("pc") if m else ""
 
 
-def files(days: int = 7, folder: Optional[Path] = None) -> list[Path]:
-    """直近 `days` 日の記録ファイル(この PC 以外のものも。共有フォルダに置いたとき)。"""
-    folder = folder or config.LOG_DIR
-    since = (date.today() - timedelta(days=max(1, days) - 1)).strftime("%Y%m%d")
+def _scan(folder: Path, patterns: list, since: str) -> list[Path]:
     out = []
     try:
         for p in folder.iterdir():
-            m = _NAME.match(p.name)
-            if m and m.group("day") >= since:
-                out.append(p)
+            for pat in patterns:
+                m = pat.match(p.name)
+                if m and m.group("day") >= since:
+                    out.append(p)
+                    break
     except OSError:
-        return []
+        pass
+    return out
+
+
+def files(days: int = 7, folder: Optional[Path] = None) -> list[Path]:
+    """直近 `days` 日の記録ファイル(この PC 以外のものも。共有フォルダに置いたとき)。
+
+    いまの場所(`<出力パス>/formatconverter`)に加えて、前の版の場所・名前のこのツールの記録も返す。
+    ほかのツールのフォルダ(dbviewer・nippou …)は見ない。
+    """
+    since = (date.today() - timedelta(days=max(1, days) - 1)).strftime("%Y%m%d")
+    out = _scan(folder or config.LOG_DIR, [_NAME], since)
+    if folder is None:
+        for d in config.legacy_log_dirs():
+            for p in _scan(d, [*_LEGACY_NAMES, _SHARED_LEGACY_NAME], since):
+                if p not in out:
+                    out.append(p)
     return sorted(out, key=lambda p: p.name)
+
+
+def _ours(path: Path, rec: dict[str, Any]) -> bool:
+    """0.2.0 までの共有の名前のファイル(db-viewer も書いた)では、このツールの版が書いた行だけ。"""
+    if not _SHARED_LEGACY_NAME.match(path.name):
+        return True
+    return rec.get("tool", config.TOOL_ID) == config.TOOL_ID and str(rec.get("ver", "")) in config.LEGACY_SHARED_VERSIONS
 
 
 def _lines(paths: Iterable[Path]) -> list[dict[str, Any]]:
@@ -218,7 +259,7 @@ def _lines(paths: Iterable[Path]) -> list[dict[str, Any]]:
                         rec = json.loads(line)
                     except ValueError:
                         continue
-                    if isinstance(rec, dict):
+                    if isinstance(rec, dict) and _ours(p, rec):
                         out.append(rec)
         except OSError:
             continue
@@ -271,16 +312,30 @@ def chain(rid: str, *, minutes: int = 15, days: int = 30) -> dict[str, Any]:
 
 
 def cleanup(keep_days: int) -> int:
-    """この PC の古い記録を消す(記録・<ツール名>_*.log)。消した数。"""
+    """この PC の、このツールの古いログを消す。消した数。
+
+    いまの場所の formatconverter_記録・formatconverter_*.log に加えて、前の版の場所の自分のログ
+    (ExcelFormatConverter_記録・ExcelFormatConverter_*.log・format_converter_*.log)も片付ける。
+    0.2.0 までの `記録_<PC>_日付.jsonl` は db-viewer と同じファイルなので消さない。ほかのツールのものは見ない。
+    """
     if keep_days <= 0:
         return 0
     limit = (date.today() - timedelta(days=keep_days)).strftime("%Y%m%d")
     me = pc_name()
-    pats = [re.compile(rf"^{PREFIX}{re.escape(me)}_(\d{{8}}){re.escape(SUFFIX)}$"),
-            re.compile(rf"^{re.escape(config.TOOL_NAME)}_{re.escape(me)}_(\d{{8}})\.log$")]
+    pc = re.escape(me)
+    now = [re.compile(rf"^{re.escape(PREFIX)}{pc}_(\d{{8}}){re.escape(SUFFIX)}$"),
+           re.compile(rf"^{re.escape(config.TOOL_ID)}_{pc}_(\d{{8}})\.log$")]
+    old = [re.compile(rf"^{re.escape(prefix)}{pc}_(\d{{8}}){re.escape(SUFFIX)}$") for prefix in LEGACY_PREFIXES]
+    old += [re.compile(rf"^{re.escape(config.LEGACY_TOOL_DIR)}_{pc}_(\d{{8}})\.log$"),
+            re.compile(rf"^format_converter_{pc}_(\d{{8}})\.log$"),
+            re.compile(r"^format_converter_(\d{8})\.log$")]
     gone = 0
-    try:
-        for p in config.LOG_DIR.iterdir():
+    for folder, pats in [(config.LOG_DIR, now)] + [(d, old) for d in config.legacy_log_dirs()]:
+        try:
+            entries = list(folder.iterdir())
+        except OSError:
+            continue
+        for p in entries:
             for pat in pats:
                 m = pat.match(p.name)
                 if m and m.group(1) < limit:
@@ -290,6 +345,4 @@ def cleanup(keep_days: int) -> int:
                     except OSError:
                         pass
                     break
-    except OSError:
-        return gone
     return gone

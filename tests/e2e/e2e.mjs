@@ -151,7 +151,7 @@ await check("C07", "パスで選んで転記 → 進み具合・経過時間・�
   for (const want of ["Excel の起動", "シート「作業標準１」を読む", "原紙の確認", "配置計画", "新書式へ書き込む", "保存"]) {
     expect(timingRows.some((t) => t.includes(want)), `内訳に「${want}」が無い: ${timingRows.join(" / ")}`);
   }
-  expect((await page.textContent("#timingCsv")).includes("転記時間.csv"), "CSV の場所が出ていない");
+  expect((await page.textContent("#timingCsv")).includes("formatconverter_転記時間_"), "CSV の場所が出ていない");
   const logRows = await page.locator("#logRows tr").count();
   expect(logRows === 153, `転記ログ ${logRows} 行(VBA 151 + システム行 2 のはず)`);
   const outs = await page.locator("#outRows tr").count();

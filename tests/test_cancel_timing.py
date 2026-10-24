@@ -187,7 +187,7 @@ class ServiceTimingTest(unittest.TestCase):
         self.dir = Path(self.tmp.name)
         self.src = self.dir / "7-1-2.xls"
         self.src.write_bytes(b"")
-        self.csv = config.LOG_DIR / timing.CSV_NAME
+        self.csv = config.LOG_DIR / timing.csv_name()
         if self.csv.exists():
             self.csv.unlink()
 
