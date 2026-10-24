@@ -144,7 +144,7 @@ code{overflow-wrap:anywhere}
     <li><a href="#s18"><span class="num">19</span>Windows で読めなかった件（0.1.3・0.1.4）</a></li>
     <li><a href="#s19"><span class="num">20</span>速さ・中断・時間の測定（0.2.0）</a></li>
     <li><a href="#s20"><span class="num">21</span>追加の旧書式3冊</a></li>
-    <li><a href="#s21"><span class="num">22</span>記録の置き場所とファイル名（0.2.1）</a></li>
+    <li><a href="#s21"><span class="num">22</span>ログの置き場所と名前（0.2.2）</a></li>
   </ol>
 </nav>
 
@@ -1489,16 +1489,22 @@ flowchart LR
 </section>
 
 <section id="s21">
-  <h2><span class="num">22</span>記録の置き場所とファイル名（0.2.1）</h2>
-  <p>共有フォルダを記録の置き場所にすると、ほかのツールの記録と同じ場所に並び、どのツールのものか開かないと分かりませんでした。しかも db-viewer と記録のファイル名（<code>記録_&lt;PC名&gt;_日付.jsonl</code>）が同じで、1 つのファイルに書き混ざっていました。0.2.1 から、ツール名をフォルダとファイル名の両方に入れます。</p>
-  <pre style="white-space:pre-wrap;overflow-wrap:anywhere">&lt;記録の置き場所&gt;\ExcelFormatConverter\
-    ExcelFormatConverter_記録_&lt;PC名&gt;_YYYYMMDD.jsonl   … 記録（記録番号・なぜなぜ分析）
-    ExcelFormatConverter_&lt;PC名&gt;_YYYYMMDD.log           … 開発者向けの詳しいログ
-    ExcelFormatConverter_転記時間.csv                  … 1 回ごとの時間</pre>
-  <ul>
-    <li>以前の場所・名前の記録は消さずに残します（新しい版は読みません）。古い記録の掃除は、このツールの新しい名前のものだけです</li>
-    <li>db-viewer にも同じ直しが要ります（<code>DBViewer\DBViewer_記録_…</code> など）。db-viewer は別のブランチで作業が進んでいるので、そちらでの直しを待っています</li>
-  </ul>
+  <h2><span class="num">22</span>ログの置き場所と名前（0.2.2・日報複合ツールの決まり）</h2>
+  <p>ツールIDは <code>formatconverter</code>。ログの出力パスの下にツールIDのフォルダを作り、その中に書きます。ファイル名は必ずツールIDで始まり、PC 名が入ります。</p>
+  <pre style="white-space:pre-wrap;overflow-wrap:anywhere">&lt;ログの出力パス&gt;\formatconverter\
+    formatconverter_記録_&lt;PC名&gt;_YYYYMMDD.jsonl   … 記録（記録番号・なぜなぜ分析）
+    formatconverter_&lt;PC名&gt;_YYYYMMDD.log           … 開発者向けの詳しいログ
+    formatconverter_転記時間_&lt;PC名&gt;.csv           … 1 回ごとの時間</pre>
+  <div class="tbl"><table>
+    <thead><tr><th>決まり</th><th>このツールで</th></tr></thead>
+    <tbody>
+      <tr><td>1. 置き場所</td><td><code>&lt;出力パス&gt;\formatconverter\</code>。出力パスの直下には置かない</td></tr>
+      <tr><td>2. 名前</td><td>必ず <code>formatconverter_</code> で始め、PC 名を入れる（転記時間の CSV にも PC 名）。記録の行にも <code>"tool": "formatconverter"</code></td></tr>
+      <tr><td>3. 出力パスが無い・届かない</td><td>この端末の <code>logs\formatconverter\</code> に同じ形で書く。転記は止めない</td></tr>
+      <tr><td>4. 前のログ</td><td>移さない・消さない・もう書かない。画面で読む・記録番号で探す・古いものを片付けるときは、前の場所の自分のログも見る（0.2.1 の <code>ExcelFormatConverter\…</code>、0.2.0 までの <code>format_converter_*.log</code>）。0.2.0 までの <code>記録_&lt;PC&gt;_日付.jsonl</code> は db-viewer と同じ名前の 1 ファイルだったので、このツールの版が書いた行だけを読み、消さない</td></tr>
+      <tr><td>5. ほかのツール</td><td>dbviewer・nippou・kanban・inspection などのフォルダとファイルは、読まない・消さない</td></tr>
+    </tbody>
+  </table></div>
 </section>
 
 <footer>作業標準転記（VBA）解析報告 / 2026-10-05（0.2.0）/ 解析対象 VBA 5 ファイル・3,147 行、原紙1冊、旧書式4冊、VBA 実出力4冊</footer>
