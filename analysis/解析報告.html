@@ -145,6 +145,7 @@ code{overflow-wrap:anywhere}
     <li><a href="#s19"><span class="num">20</span>速さ・中断・時間の測定（0.2.0）</a></li>
     <li><a href="#s20"><span class="num">21</span>追加の旧書式3冊</a></li>
     <li><a href="#s21"><span class="num">22</span>ログの置き場所と名前（0.2.2）</a></li>
+    <li><a href="#s22"><span class="num">23</span>スリープ復帰・タブ休止の自動終了（0.2.3）</a></li>
   </ol>
 </nav>
 
@@ -1505,6 +1506,27 @@ flowchart LR
       <tr><td>5. ほかのツール</td><td>dbviewer・nippou・kanban・inspection などのフォルダとファイルは、読まない・消さない</td></tr>
     </tbody>
   </table></div>
+</section>
+
+<section id="s22">
+  <h2><span class="num">23</span>スリープ復帰・タブ休止で誤って終了しないか（0.2.3）</h2>
+  <p>別のツールで起きた「スリープ復帰時の時計のずれやブラウザのタブ休止で問い合わせが止まり、サーバーが誤って終了する」不具合を、このツールで調べました。自動終了の見張り（<code>idle_exit.py</code>）を、時計を差し替えて 14 の場面で再現しました。</p>
+  <div class="tbl"><table>
+    <thead><tr><th>場面</th><th>直す前</th><th>0.2.3</th></tr></thead>
+    <tbody>
+      <tr><td>裏に回ったタブ（Chrome の間引き・Edge のスリープ中のタブ）で心拍が何時間も止まる</td><td><span class="pill ok">落ちない</span></td><td><span class="pill ok">落ちない</span></td></tr>
+      <tr><td>裏のタブから一覧を取りに来る要求</td><td><span class="pill ok">裏のまま数える</span></td><td><span class="pill ok">同じ</span></td></tr>
+      <tr><td>1 時間スリープ（2 つの時計がそろって進む）</td><td><span class="pill ok">落ちない</span></td><td><span class="pill ok">落ちない</span></td></tr>
+      <tr><td><strong>スリープ復帰の直後、壁時計が遅れていてあとで追いつく（時計のずれ）</strong></td><td><span class="pill ng">戻った瞬間に終了</span></td><td><span class="pill ok">待ち直す</span></td></tr>
+      <tr><td>monotonic がスリープ中に止まる環境</td><td><span class="pill ok">落ちない</span></td><td><span class="pill ok">落ちない</span></td></tr>
+      <tr><td>裏のタブのままスリープ</td><td><span class="pill ok">落ちない</span></td><td><span class="pill ok">落ちない</span></td></tr>
+      <tr><td>壁時計が戻される・進められる（時刻合わせ）</td><td><span class="pill ok">落ちない</span></td><td><span class="pill ok">落ちない</span></td></tr>
+      <tr><td>タブを閉じた・ブラウザが落ちた・復帰したがブラウザが居ない</td><td><span class="pill ok">終わる</span></td><td><span class="pill ok">終わる（正しい動き）</span></td></tr>
+      <tr><td>転記の処理中</td><td><span class="pill ok">終わらない</span></td><td><span class="pill ok">終わらない</span></td></tr>
+    </tbody>
+  </table></div>
+  <p><strong>原因と直し:</strong> スリープからの復帰を、見張りの間隔の空きで見分けています。この空きを、これまでは壁時計（<code>time.time()</code>）だけで測っていました。復帰した直後の壁時計がまだ進みきっていないと、復帰に気づきません。その一方で、心拍の途切れを測る <code>time.monotonic()</code>（Windows ではスリープ中も進む）では「1 時間心拍が無い」となり、終了していました。0.2.3 では、間隔を<strong>壁時計と monotonic の両方</strong>で測り、どちらかが大きく空けば待ち直します。画面側も <code>Date.now()</code> と <code>performance.now()</code> の大きいほうで測ります。</p>
+  <p class="note">本物のアプリでも、タブを閉じれば約 9 秒で終了することを確かめました（猶予 8 秒）。Windows の本物のスリープでの確認は、PC でお願いします。</p>
 </section>
 
 <footer>作業標準転記（VBA）解析報告 / 2026-10-05（0.2.0）/ 解析対象 VBA 5 ファイル・3,147 行、原紙1冊、旧書式4冊、VBA 実出力4冊</footer>
