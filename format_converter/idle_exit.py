@@ -46,7 +46,7 @@ HEARTBEAT_MS = 20_000
 # 見張る間隔(秒)
 TICK_SEC = 2.0
 
-# 見張りの間隔が壁時計でこれ以上空いたら、PCがスリープしていたとみなす(秒)
+# 見張りの間隔が(壁時計か monotonic で)これ以上空いたら、PCがスリープしていたとみなす(秒)
 SLEEP_GAP_SEC = 30.0
 
 
@@ -78,8 +78,16 @@ class IdleWatch:
     PCがスリープしているあいだは、画面もこのプロセスも止まります。
     Windows では `time.monotonic()` がスリープ中も進むので、戻った瞬間に
     「90秒 心拍が無い」が成り立ち、画面の最初の心拍より先に落ちていました。
-    見張りの間隔が壁時計で大きく空いたら**スリープから戻った**とみなし、
-    そこから `idle_sec` は待ちます。
+    見張りの間隔が大きく空いたら**スリープから戻った**とみなし、そこから `idle_sec` は待ちます。
+
+    【間隔は2つの時計で測る】
+    以前は壁時計(`time.time()`)だけで測っていた。ところが**スリープから戻った直後の壁時計は
+    まだ進みきっておらず、あとで時刻合わせで追いつく**ことがある(時計のずれ)。そのあいだに見張りが
+    回ると、壁時計では間隔が空いておらずスリープに気づかないのに、`time.monotonic()` では
+    「1時間 心拍が無い」になり、戻った瞬間に落ちていた(別のツールで起きた不具合と同じ形)。
+    そこで monotonic の間隔も見て、**どちらかが大きく空いていれば**戻ったとみなす。
+    monotonic がスリープ中に進まない環境では壁時計が、壁時計が遅れるときは monotonic が気づく。
+    どちらも誤って「戻った」とみても、終わるのが `idle_sec` 遅れるだけで、落とす側には倒れない。
     """
 
     def __init__(self, stop: Callable[[], None],
@@ -87,8 +95,13 @@ class IdleWatch:
                  *, idle_sec: float = IDLE_SEC,
                  grace_sec: float = GRACE_SEC,
                  tick_sec: float = TICK_SEC,
-                 sleep_gap_sec: float = SLEEP_GAP_SEC) -> None:
+                 sleep_gap_sec: float = SLEEP_GAP_SEC,
+                 clock: Callable[[], float] = time.monotonic,
+                 wall: Callable[[], float] = time.time) -> None:
         self._stop = stop
+        # 時計は差し替えられる(試験でスリープ・時計のずれを再現する)
+        self._clock = clock
+        self._wall = wall
         self._busy = busy
         self.idle_sec = idle_sec
         self.grace_sec = grace_sec
@@ -99,6 +112,8 @@ class IdleWatch:
         self._screens: dict[str, _Screen] = {}
         self._ever = False                      # 1度でも繋がったか
         self._resumed_at: Optional[float] = None
+        # 前の見張りの時刻(壁時計, monotonic)。スリープの見分けに使う
+        self._last = (self._wall(), self._clock())
         self._done = threading.Event()
         self._thread: Optional[threading.Thread] = None
 
@@ -111,7 +126,7 @@ class IdleWatch:
         (業務の要求は表か裏かを言わないので、前の状態のまま)。
         `keep_leaving` は「裏に回った」のとき(下の `hidden`)。
         """
-        now = time.monotonic()
+        now = self._clock()
         with self._lock:
             self._ever = True
             s = self._screens.get(screen)
@@ -154,8 +169,8 @@ class IdleWatch:
                 return                          # 1度も繋がっていない
             s = self._screens.get(screen)
             if s is None:
-                s = self._screens[screen] = _Screen(seen=time.monotonic())
-            s.leaving_at = time.monotonic()
+                s = self._screens[screen] = _Screen(seen=self._clock())
+            s.leaving_at = self._clock()
             others = sum(1 for k, v in self._screens.items()
                          if k and k != screen and v.leaving_at is None)
         if others:
@@ -177,39 +192,46 @@ class IdleWatch:
         self._done.set()
 
     def _loop(self) -> None:
-        last_wall = time.time()
+        self._last = (self._wall(), self._clock())
         while not self._done.wait(self.tick_sec):
-            now_wall = time.time()
-            self.check_sleep(now_wall - last_wall)
-            last_wall = now_wall
-            why = self.overdue()
-            if why is None:
-                continue
-            if self._busy():
-                # **処理中は落とさない。** 取り込みの途中で終わると、
-                # DBが中途半端な状態で残る。終わればまた見に来る
-                log.info("誰も見ていませんが、処理中なので待ちます")
-                continue
-            log.info("誰も見ていないので終了します(%s)", why)
-            from . import trace
-            trace.event("app.stop", f"誰も見ていないので終了します({why})")
-            self._done.set()
-            self._stop()
-            return
+            if self.tick():
+                return
 
-    def check_sleep(self, elapsed_wall: float) -> bool:
-        """見張りの間隔が壁時計で大きく空いた = スリープから戻った。待ち直す。"""
-        if elapsed_wall < self.tick_sec + self.sleep_gap_sec:
+    def tick(self) -> bool:
+        """見張りの1回。終了したら True。"""
+        now_wall, now_mono = self._wall(), self._clock()
+        last_wall, last_mono = self._last
+        # 2つの時計の大きいほう(上の「間隔は2つの時計で測る」)。壁時計が戻された(負)ときは monotonic
+        self.check_sleep(max(now_wall - last_wall, now_mono - last_mono))
+        self._last = (now_wall, now_mono)
+        why = self.overdue()
+        if why is None:
+            return False
+        if self._busy():
+            # **処理中は落とさない。** 取り込みの途中で終わると、
+            # DBが中途半端な状態で残る。終わればまた見に来る
+            log.info("誰も見ていませんが、処理中なので待ちます")
+            return False
+        log.info("誰も見ていないので終了します(%s)", why)
+        from . import trace
+        trace.event("app.stop", f"誰も見ていないので終了します({why})")
+        self._done.set()
+        self._stop()
+        return True
+
+    def check_sleep(self, elapsed: float) -> bool:
+        """見張りの間隔が大きく空いた(壁時計か monotonic のどちらかで) = スリープから戻った。待ち直す。"""
+        if elapsed < self.tick_sec + self.sleep_gap_sec:
             return False
         with self._lock:
-            self._resumed_at = time.monotonic()
+            self._resumed_at = self._clock()
         log.info("スリープから戻ったようです(%.0f秒 止まっていた)。画面が戻るのを"
-                 " %.0f秒 待ちます", elapsed_wall, self.idle_sec)
+                 " %.0f秒 待ちます", elapsed, self.idle_sec)
         return True
 
     def overdue(self) -> Optional[str]:
         """終わってよいか。よければ理由、まだなら `None`。"""
-        now = time.monotonic()
+        now = self._clock()
         with self._lock:
             if not self._ever:
                 # 1度も繋がっていない。`--no-browser` で立てておく使い方を

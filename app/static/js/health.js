@@ -89,8 +89,21 @@ function alive(body) {
     戻り方いろいろ … `resume`(固まりから)・`pageshow`(戻る/進むの控えから)・
                    `focus`・`online` でも「戻りました」
 */
+// 前の心拍の時刻。壁時計(`Date.now()`)と、時刻合わせで動かない時計(`performance.now()`)の2つ。
+// **スリープから戻った直後の壁時計は遅れていて、あとで追いつくことがある**(時計のずれ)ので、
+// 空いた長さは2つの大きいほうで見る(サーバの `idle_exit.py` と同じ考え方)
 let lastTick = Date.now();
+let lastPerf = performance.now();
 let lastResume = 0;
+
+/** 前の心拍からの空き(ミリ秒)。2つの時計の大きいほう。呼ぶと次の起点にする */
+function sinceLastTick() {
+  const now = Date.now(), perf = performance.now();
+  const gap = Math.max(now - lastTick, perf - lastPerf);
+  lastTick = now;
+  lastPerf = perf;
+  return gap;
+}
 
 function isVisible() {
   return document.visibilityState === "visible";
@@ -102,6 +115,7 @@ function comeBack(gapMs) {
   if (now - lastResume < 1000 && !gapMs) return;
   lastResume = now;
   lastTick = now;
+  lastPerf = performance.now();
   alive({ resumed: true, visible: isVisible(), gap_ms: gapMs || 0 });
   // **戻ってきたらすぐ確かめる。** スリープ明けで繋がっていなければ、
   // ここで分かる
@@ -117,9 +131,7 @@ function startAlive() {
   const period = window.APP.alivePollMs || 20000;
   alive({ visible: isVisible() });
   setInterval(() => {
-    const now = Date.now();
-    const gap = now - lastTick;
-    lastTick = now;
+    const gap = sinceLastTick();
     // 間隔が大きく空いた = PCが寝ていた(または固まっていた)。裏のタブは
     // 間引かれて1分ほど空くのが普通なので、それより十分長いときだけ
     if (gap > Math.max(period * 3, 120000)) {
