@@ -146,6 +146,7 @@ code{overflow-wrap:anywhere}
     <li><a href="#s20"><span class="num">21</span>追加の旧書式3冊</a></li>
     <li><a href="#s21"><span class="num">22</span>ログの置き場所と名前（0.2.2）</a></li>
     <li><a href="#s22"><span class="num">23</span>スリープ復帰・タブ休止の自動終了（0.2.3）</a></li>
+    <li><a href="#s23"><span class="num">24</span>残ったロックと使い回された PID（0.2.4）</a></li>
   </ol>
 </nav>
 
@@ -1527,6 +1528,24 @@ flowchart LR
   </table></div>
   <p><strong>原因と直し:</strong> スリープからの復帰を、見張りの間隔の空きで見分けています。この空きを、これまでは壁時計（<code>time.time()</code>）だけで測っていました。復帰した直後の壁時計がまだ進みきっていないと、復帰に気づきません。その一方で、心拍の途切れを測る <code>time.monotonic()</code>（Windows ではスリープ中も進む）では「1 時間心拍が無い」となり、終了していました。0.2.3 では、間隔を<strong>壁時計と monotonic の両方</strong>で測り、どちらかが大きく空けば待ち直します。画面側も <code>Date.now()</code> と <code>performance.now()</code> の大きいほうで測ります。</p>
   <p class="note">本物のアプリでも、タブを閉じれば約 9 秒で終了することを確かめました（猶予 8 秒）。Windows の本物のスリープでの確認は、PC でお願いします。</p>
+</section>
+
+<section id="s23">
+  <h2><span class="num">24</span>再起動後に残ったロックと、使い回された PID（0.2.4）</h2>
+  <p>別のツールで起きた「ロックに書いた PID を、PC 再起動後に Windows が別のプログラムに使い回し、『起動中』と判断して進まない」不具合を調べました。このツールは起動時に画面の応答を確かめるので<strong>止まりきりにはなりません</strong>でした。ただし次の 2 つは同じ不具合でした。</p>
+  <div class="tbl"><table>
+    <thead><tr><th>場面</th><th>直す前</th><th>0.2.4</th></tr></thead>
+    <tbody>
+      <tr><td>残ったロックの番号を別のプログラムが使っている（起動）</td><td><span class="pill ok">片付けて起動</span></td><td><span class="pill ok">片付けて起動</span></td></tr>
+      <tr><td>起動途中のロック（ポート未決定）が残り、番号が重なる</td><td><span class="pill ng">20 秒待たされる</span></td><td><span class="pill ok">すぐ片付けて起動</span></td></tr>
+      <tr><td><strong>stop.bat で、番号が別のプログラムと重なる</strong></td><td><span class="pill ng">「止めません」でロックが残る</span></td><td><span class="pill ok">片付けて「Start.vbs で起動できます」</span></td></tr>
+      <tr><td>前の版のロック（起動時刻なし）</td><td><span class="pill ng">番号だけで判断</span></td><td><span class="pill ok">書いた時刻より後に起動したプロセスは別人</span></td></tr>
+      <tr><td>本人が残っているが 5 秒応答しない</td><td><span class="pill ng">待ち続ける</span></td><td><span class="pill ok">終わらせて起動し直す</span></td></tr>
+      <tr><td>関係のないプログラム</td><td><span class="pill ok">終わらせない</span></td><td><span class="pill ok">決して終わらせない</span></td></tr>
+    </tbody>
+  </table></div>
+  <p><strong>直し:</strong> ロックに PID と一緒に<strong>プロセスの起動時刻</strong>を書きます（Windows は <code>GetProcessTimes</code> を ctypes で、標準ライブラリだけ）。番号と起動時刻の<strong>両方が合うときだけ</strong>本人とみなします。</p>
+  <p class="note">試験は本物の子プロセスで 9 場面（<code>tests/test_stale_lock.py</code>）。全体 143 件合格。Windows の本物の再起動での確認は、PC でお願いします。</p>
 </section>
 
 <footer>作業標準転記（VBA）解析報告 / 2026-10-05（0.2.0）/ 解析対象 VBA 5 ファイル・3,147 行、原紙1冊、旧書式4冊、VBA 実出力4冊</footer>
