@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import json
 import os
+import signal
 import socket
 import subprocess
 import sys
@@ -63,6 +64,9 @@ class LockInfo:
     # 逆に、悪意あるWebページはローカルのファイルを読めないため、
     # トークンによる防御(別オリジンからの操作を弾く)はそのまま効く。
     token: str = ""
+    # 書いたプロセスが**起動した時刻**(0.2.4)。PID は使い回されるので、PID とこの時刻が両方合うときだけ
+    # 「書いた本人が生きている」とみなす。前の版のロックには無い(0)
+    proc_started: float = 0.0
 
     @property
     def started_text(self) -> str:
@@ -147,7 +151,7 @@ def try_acquire(mode: str) -> bool:
     info = LockInfo(
         app_id=app_config.app_id(), mode=mode, pid=os.getpid(),
         port=STARTING_PORT, url="", started_at=time.time(),
-        python=sys.executable, app_root=str(app_config.APP_ROOT))
+        python=sys.executable, app_root=str(app_config.APP_ROOT), proc_started=own_start_epoch())
     try:
         fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
     except FileExistsError:
@@ -198,6 +202,82 @@ def _is_alive_windows(pid: int) -> bool:
         log.warning("tasklist を実行できませんでした: %s", exc)
         return True              # 分からないときは「生きている」に倒す
     return f'"{pid}"' in out.stdout
+
+
+# 起動時刻の照合のゆとり(秒)。時刻の丸め・読み方の違いを吸収する
+OWNER_TOLERANCE_SEC = 2.0
+# 書いた本人が生きているのに応答しないとき、待つ上限(秒)。過ぎたら終わらせて起動し直す
+UNRESPONSIVE_WAIT_SEC = 5.0
+
+
+def process_start_epoch(pid: int) -> Optional[float]:
+    """そのプロセスが起動した時刻(UNIX 秒)。分からなければ None。標準ライブラリだけ。"""
+    if pid <= 0:
+        return None
+    try:
+        if os.name == "nt":
+            return _start_epoch_windows(pid)
+        return _start_epoch_proc(pid)
+    except Exception:                             # noqa: BLE001 - 分からないだけ
+        return None
+
+
+def _start_epoch_windows(pid: int) -> Optional[float]:
+    import ctypes
+    from ctypes import wintypes
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.OpenProcess.restype = wintypes.HANDLE
+    handle = kernel32.OpenProcess(0x1000, False, pid)        # PROCESS_QUERY_LIMITED_INFORMATION
+    if not handle:
+        return None
+    try:
+        times = [wintypes.FILETIME() for _ in range(4)]
+        if not kernel32.GetProcessTimes(handle, *[ctypes.byref(t) for t in times]):
+            return None
+        ft = (times[0].dwHighDateTime << 32) | times[0].dwLowDateTime
+        return (ft - 116444736000000000) / 10_000_000          # 1601 年起点の 100ns → UNIX 秒
+    finally:
+        kernel32.CloseHandle(handle)
+
+
+def _start_epoch_proc(pid: int) -> Optional[float]:
+    stat = Path(f"/proc/{pid}/stat").read_text()
+    fields = stat.rsplit(")", 1)[1].split()
+    ticks = int(fields[19])                                    # 22 番目の starttime(起動からの刻み)
+    boot = next(int(line.split()[1]) for line in Path("/proc/stat").read_text().splitlines()
+                if line.startswith("btime "))
+    return boot + ticks / os.sysconf("SC_CLK_TCK")
+
+
+def own_start_epoch() -> float:
+    return process_start_epoch(os.getpid()) or 0.0
+
+
+def owner_verified(pid: int, proc_started: float) -> bool:
+    """PID と起動時刻が両方合う = ロックを書いた本人が生きている(確か)。"""
+    if not proc_started or pid <= 0:
+        return False
+    started = process_start_epoch(pid)
+    return started is not None and abs(started - proc_started) <= OWNER_TOLERANCE_SEC
+
+
+def lock_owner_alive(info: "LockInfo") -> bool:
+    """ロックを書いたプロセスがまだ居るか。
+
+    PID だけで見ると、PC の再起動・異常終了のあと**同じ番号を使い回した別のプロセス**を
+    「起動中」と取り違える。そこで:
+      - 起動時刻が書いてあれば、PID と起動時刻が**両方**合うときだけ生きている
+      - 前の版のロック(起動時刻なし)は、**ロックを書いた時刻より後に起動したプロセスは書いた本人ではない**。
+        起動時刻が分からなければ従来どおり「生きている」に倒す(ポートへの問い合わせで確かめる)
+    """
+    if not is_process_alive(info.pid):
+        return False
+    if info.proc_started:
+        return owner_verified(info.pid, info.proc_started)
+    started = process_start_epoch(info.pid)
+    if started is not None and info.started_at and started > info.started_at + OWNER_TOLERANCE_SEC:
+        return False
+    return True
 
 
 def process_command_line(pid: int) -> str:
@@ -337,22 +417,17 @@ def check_existing(mode: str) -> GuardResult:
     if info is None:
         return GuardResult(True, reason="ロックなし")
 
-    if not is_process_alive(info.pid):
-        log.info("死んだロックを掃除します (pid=%s は不在)", info.pid)
+    if not lock_owner_alive(info):
+        log.info("残っていたロックを片付けます (pid=%s は不在、または番号を使い回した別のプロセス)", info.pid)
         remove_lock(mode)
-        return GuardResult(True, reason=f"ロックは残っていたがpid {info.pid} は不在")
+        return GuardResult(True, reason=f"ロックは残っていたがpid {info.pid} は書いた本人ではない")
 
     if info.port == STARTING_PORT:
         return _wait_for_starting(mode, info)
 
     health = probe_health(info.port)
     if not is_our_app(health, mode):
-        # プロセスは居るがアプリではない(PIDの使い回し、または
-        # 起動途中で落ちた)。ロックを消して新しく起動する
-        log.info("pid=%s は生きているが %s:%s は自分ではない",
-                 info.pid, mode, info.port)
-        remove_lock(mode)
-        return GuardResult(True, reason="ロックのプロセスは別物だった")
+        return _unresponsive_owner(mode, info)
 
     running = str((health or {}).get("version", ""))
     mine = app_config.version()
@@ -387,7 +462,7 @@ def _wait_for_starting(mode: str, info: "LockInfo") -> GuardResult:
             log.info("1つ目が立ち上がりました。合流します: %s", now.url)
             return GuardResult(False, url=now.url, existing=now,
                                reason="起動中だった1つ目に合流します")
-        if not is_process_alive(now.pid):
+        if not lock_owner_alive(now):
             remove_lock(mode)
             return GuardResult(True, reason="起動中のプロセスが居なくなりました")
 
@@ -395,6 +470,52 @@ def _wait_for_starting(mode: str, info: "LockInfo") -> GuardResult:
                 STARTING_WAIT_SEC)
     remove_lock(mode)
     return GuardResult(True, reason="起動中のまま応答がないので引き継ぎます")
+
+
+def _unresponsive_owner(mode: str, info: "LockInfo") -> GuardResult:
+    """ロックを書いたプロセスは居るのに、このアプリとして応答しない。
+
+    `UNRESPONSIVE_WAIT_SEC` 待っても応答しなければ、**本人と確かめられたときだけ**終わらせて
+    起動し直す(PID と起動時刻が合う、または前の版のロックならコマンドラインがこのアプリ)。
+    確かめられなければ終わらせずに、ロックだけ片付けて起動する(無関係なものは触らない)。
+    """
+    deadline = time.monotonic() + UNRESPONSIVE_WAIT_SEC
+    while time.monotonic() < deadline:
+        time.sleep(0.5)
+        if is_our_app(probe_health(info.port), mode):
+            log.info("前回のツールが応答しました。合流します")
+            return GuardResult(False, url=info.url, existing=info, reason="遅れて応答した1つ目に合流します")
+    if is_our_process(info):
+        log.warning("前回のツール(pid=%s)が %.0f秒 応答しないので、終わらせてから起動し直します",
+                    info.pid, UNRESPONSIVE_WAIT_SEC)
+        end_process(info.pid)
+    else:
+        log.info("pid=%s はこのアプリではありません。ロックだけ片付けます", info.pid)
+    remove_lock(mode)
+    return GuardResult(True, reason="ロックのプロセスが応答しないので片付けました")
+
+
+def is_our_process(info: "LockInfo") -> bool:
+    """そのロックの PID が、本当にこのアプリのプロセスか(終わらせてよいか)。"""
+    if info.proc_started:
+        return owner_verified(info.pid, info.proc_started)
+    cmdline = process_command_line(info.pid).replace("\\", "/")
+    root = (info.app_root or str(app_config.APP_ROOT)).replace("\\", "/")
+    return bool(cmdline) and ((root and root in cmdline) or "start_app.py" in cmdline)
+
+
+def end_process(pid: int, wait_sec: float = 5.0) -> bool:
+    """終わらせる(Windows では TerminateProcess)。消えたら True。"""
+    try:
+        os.kill(pid, signal.SIGTERM)
+    except OSError:
+        return not is_process_alive(pid)
+    deadline = time.monotonic() + wait_sec
+    while time.monotonic() < deadline:
+        if not is_process_alive(pid):
+            return True
+        time.sleep(0.2)
+    return False
 
 
 def _replace_stale(mode: str, info: "LockInfo",
@@ -502,4 +623,5 @@ def build_lock_info(mode: str, port: int, token: str = "") -> LockInfo:
         python=sys.executable,
         app_root=str(app_config.APP_ROOT),
         token=token,
+        proc_started=own_start_epoch(),
     )

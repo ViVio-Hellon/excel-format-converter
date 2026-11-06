@@ -98,14 +98,11 @@ def stop(mode: str, *, force: bool = False) -> StopResult:
 
     health = launch_guard.probe_health(info.port)
     if not launch_guard.is_our_app(health, mode):
-        # 応答しない、または別のアプリ。ロックだけ残っている状態
-        if launch_guard.is_process_alive(info.pid):
+        # 応答しない。書いた本人が居て、このアプリと確かめられるときだけ PID で止める。
+        # 番号を使い回した別のプロセスなら触らず、残ったロックだけ片付ける(0.2.4)
+        if launch_guard.lock_owner_alive(info) and launch_guard.is_our_process(info):
             return _stop_by_pid(mode, info, result, force=force)
-        launch_guard.remove_lock(mode)
-        result.stopped = True
-        result.method = "stale-lock"
-        result.message = "動いていませんでした(残っていたロックを片付けました)"
-        return result
+        return _cleaned(mode, result)
 
     # --- 1. 正常終了を要求する ---
     asked = _request_shutdown(info.port, info.token, force=force)
@@ -124,6 +121,17 @@ def stop(mode: str, *, force: bool = False) -> StopResult:
 
     # --- 2. 応答しないときだけPIDを使う ---
     return _stop_by_pid(mode, info, result, force=force)
+
+
+def _cleaned(mode: str, result: StopResult) -> StopResult:
+    """動いていなかった(または番号を使い回した別のプロセスだった)。残ったロックを片付ける。"""
+    import launch_guard
+    launch_guard.remove_lock(mode)
+    result.stopped = True
+    result.method = "stale-lock"
+    result.message = "動いていませんでした。片付けました。Start.vbs で起動できます"
+    log.info("残っていたロックを片付けました。Start.vbs で起動できます (%s)", mode)
+    return result
 
 
 def _request_shutdown(port: int, token: str, *, force: bool) -> dict:
@@ -174,11 +182,9 @@ def _stop_by_pid(mode: str, info, result: StopResult, *, force: bool) -> StopRes
         return result
 
     if not _looks_like_our_process(info):
-        result.message = (
-            f"pid {info.pid} はこのアプリではないようなので止めません。\n"
-            f"    手動で確認してください(ロック: {launch_guard.lock_path(mode)})")
-        log.warning("pid=%s の照合に失敗したため停止しません", info.pid)
-        return result
+        # このアプリではない(番号の使い回し)。止めずに、残ったロックだけ片付ける
+        log.info("pid=%s はこのアプリではないので止めません", info.pid)
+        return _cleaned(mode, result)
 
     log.info("pid=%s を停止します", info.pid)
     try:
