@@ -31,7 +31,7 @@ from ..tenki.placer import Plan
 
 log = get_logger("excel_bridge")
 
-BRIDGE_VBS = Path(__file__).resolve().parent / "bridge.vbs"
+BRIDGE_VBS = Path(__file__).resolve().parents[2] / "excel_bridge" / "bridge.vbs"
 
 
 class BridgeError(RuntimeError):
