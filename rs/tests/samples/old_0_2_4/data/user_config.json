@@ -1,0 +1,5 @@
+{
+  "step_row_pitch": 3,
+  "log_keep_days": 3650,
+  "source_dir": "{ROOT}/analysis/fixtures/old"
+}

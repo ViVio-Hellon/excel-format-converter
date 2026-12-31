@@ -80,6 +80,11 @@ pub fn cli(args: &[String], desktop: bool) -> i32 {
         say(&line);
         return code;
     }
+    if has("--check") {
+        let (text, code) = environment_check();
+        say(&text);
+        return code;
+    }
     if desktop && !has("--browser") {
         // 窓は呼んだ側(src-tauri)が開く
         return -1;
@@ -88,6 +93,36 @@ pub fn cli(args: &[String], desktop: bool) -> i32 {
     let open = !has("--no-browser") && !control::launcher();
     let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().expect("tokio");
     rt.block_on(run_browser(port, open, !has("--no-browser")))
+}
+
+/// start.bat --check: 環境の確認だけして終わる(診断用)。0 = 問題なし / 1 = 作業用フォルダに書けない
+fn environment_check() -> (String, i32) {
+    let conf = app_config::AppConfig::load();
+    conf.ensure_local_dirs();
+    let root = conf.local_root();
+    let probe = conf.local_dir("runtime").join(".write-test");
+    let written = std::fs::write(&probe, "ok").and_then(|_| std::fs::remove_file(&probe));
+    let head = match &written {
+        Ok(()) => "実行環境の確認: 問題ありません".to_string(),
+        Err(e) => format!("実行環境の確認: 作業用フォルダに書き込めません: {}", logging::os_error_text(e, &probe)),
+    };
+    let app = app_config::app_root();
+    let mut lines = vec![
+        head,
+        String::new(),
+        format!("アプリID      : {}", conf.app_id()),
+        format!("表示名        : {}", conf.display_name()),
+        format!("バージョン    : {}", conf.version()),
+        format!("設定ファイル  : {}", app.join("config").join("app.json").display()),
+        format!("アプリ本体    : {}", app.display()),
+        format!("ローカル領域  : {}", root.display()),
+        "ポート        : 固定しません(ブラウザ版だけが 127.0.0.1 の空きポートを使います)".to_string(),
+        format!("cscript.exe   : {}", crate::bridge::cscript_path().map(|p| p.display().to_string()).unwrap_or_else(|e| e.message)),
+    ];
+    if !conf.load_error.is_empty() {
+        lines.push(format!("注意          : {}", conf.load_error));
+    }
+    (lines.join("\n"), if written.is_ok() { 0 } else { 1 })
 }
 
 /// 記録の準備: 古い記録を消し、起動を 1 行残す。

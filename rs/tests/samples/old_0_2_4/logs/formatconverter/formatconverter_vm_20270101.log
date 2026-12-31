@@ -1,0 +1,99 @@
+2027/01/01 02:13:51 | format_converter.launcher | INFO | ============================================================
+2027/01/01 02:13:51 | format_converter.launcher | INFO | 起動: mode=main pid=3408
+2027/01/01 02:13:51 | format_converter.launcher | INFO | Python: 3.13.18 (/usr/local/bin/python3)
+2027/01/01 02:13:51 | format_converter.launcher | INFO | アプリ本体: {APP}
+2027/01/01 02:13:51 | format_converter.launcher | INFO | ローカル領域: {LOCAL}
+2027/01/01 02:13:51 | format_converter.launch_guard | INFO | ロックを取りました: {LOCAL}/runtime/main.lock (pid=3408 起動中)
+2027/01/01 02:13:51 | format_converter.server | INFO | 待ち受け開始: http://127.0.0.1:8753/?t=hA3_DkSeVCPbmUX2XPqHqICFgFaYakhj (mode=main)
+2027/01/01 02:13:51 | format_converter.launch_guard | INFO | ロックを書きました: {LOCAL}/runtime/main.lock (pid=3408 port=8753)
+2027/01/01 02:13:51 | format_converter.launcher | INFO | 待機画面まで 0.11秒
+2027/01/01 02:13:51 | format_converter.app.routes.pending | INFO | 準備中の画面: なし
+2027/01/01 02:13:51 | format_converter.app | INFO | create_app: mode=main port=8753
+2027/01/01 02:13:51 | format_converter.boot_server | INFO | 待ち受けを本体へ引き継ぎました
+2027/01/01 02:13:51 | format_converter.launcher | INFO | 確認: Python … 3.13.18 /usr/local/bin/python3
+2027/01/01 02:13:51 | format_converter.launcher | INFO | 確認: cscript.exe … {ROOT}/tests/fake_cscript/cscript
+2027/01/01 02:13:51 | format_converter.launcher | INFO | 確認: Excel … 確かめられません(Windows 以外)
+2027/01/01 02:13:51 | format_converter.launcher | INFO | 確認: 原紙 … {APP}/templates_xlsx/原紙_作業標準.xlsx
+2027/01/01 02:13:51 | format_converter.launcher | INFO | 確認: 出力フォルダ … {LOCAL}/output
+2027/01/01 02:13:51 | format_converter.idle_exit | INFO | 自動終了の見張りを始めました(無通信 90秒 / 閉じたら 8秒 / 裏に回った画面は落とさない)
+2027/01/01 02:13:51 | format_converter.server | INFO | 準備状態: ready=True stage=起動完了
+2027/01/01 02:13:52 | format_converter.user_settings | INFO | 設定を保存しました: step_row_pitch=3
+2027/01/01 02:13:52 | format_converter.user_settings | INFO | 設定を保存しました: log_keep_days=3650
+2027/01/01 02:13:52 | format_converter.user_settings | INFO | 設定を保存しました: source_dir={ROOT}/analysis/fixtures/old
+2027/01/01 02:13:52 | format_converter.jobs | INFO | 開始: 書式変換: 7-1-2.xls (convert) id=96928314ef8b
+2027/01/01 02:13:52 | format_converter.excel_bridge | INFO | Excel ブリッジ(旧書式ブックの読み取り): {ROOT}/tests/fake_cscript/cscript //nologo //E:vbscript //I {APP}/format_converter/excel_bridge/bridge.vbs read {ROOT}/analysis/fixtures/old/7-1-2.xls {LOCAL}/work/read_kphs5pv1/book.tsv {LOCAL}/work/read_kphs5pv1/options.tsv
+2027/01/01 02:13:52 | format_converter.excel_bridge | INFO | Excel ブリッジ(旧書式ブックの読み取り)の終わり方: 0.1秒 / 終了コード 0 / 最後に通った段階: done
+2027/01/01 02:13:52 | format_converter.service | DEBUG | --- 旧書式 1枚目[作業標準１] スキャン開始 ---
+2027/01/01 02:13:52 | format_converter.service | DEBUG | [ヘッダー転記OK] 分類No : 値=[7-1-2] -> B7
+2027/01/01 02:13:52 | format_converter.service | DEBUG | [ヘッダー] 区分 : キーワードは有るがデータ空欄
+2027/01/01 02:13:52 | format_converter.service | DEBUG | [ヘッダー] 工程 : キーワードは有るがデータ空欄
+2027/01/01 02:13:52 | format_converter.service | DEBUG | [ヘッダー転記OK] 作業名 : 値=[押し加工品段替え作業] -> F7
+2027/01/01 02:13:52 | format_converter.service | DEBUG | [ヘッダー] 危険度レベル : 旧書式で未検出のためスキップ
+2027/01/01 02:13:52 | format_converter.service | DEBUG | [西暦変換] 制定 : [H19年 9月 18日] -> [2007年9月18日]
+2027/01/01 02:13:52 | format_converter.service | DEBUG | [ヘッダー転記OK] 制定 : 値=[2007年9月18日] -> J6
+2027/01/01 02:13:52 | format_converter.service | DEBUG | [ヘッダー] 改定 : キーワードは有るがデータ空欄
+2027/01/01 02:13:52 | format_converter.service | DEBUG | [列検出] シート[作業標準１]
+2027/01/01 02:13:52 | format_converter.service | DEBUG |   作業手順 : 列2-5
+2027/01/01 02:13:52 | format_converter.service | DEBUG |   急所 : 列6-9
+2027/01/01 02:13:52 | format_converter.service | DEBUG |   使用治工具 : 列10-11
+2027/01/01 02:13:52 | format_converter.service | DEBUG |   判定基準 : 列12-13
+2027/01/01 02:13:52 | format_converter.service | DEBUG |   異常処置 : 列14-16
+2027/01/01 02:13:52 | format_converter.service | DEBUG |   備考 : 列17-25
+2027/01/01 02:13:52 | format_converter.service | DEBUG | [NO列検出] シート[作業標準１] 明細件数=10
+2027/01/01 02:13:52 | format_converter.service | DEBUG |       担当見出し発見(行5) : [Ａオペレーター] / [フォークマン]
+2027/01/01 02:13:52 | format_converter.service | DEBUG | [AB分担判定(シート単位)] 作業標準１ : True
+2027/01/01 02:13:52 | format_converter.service | DEBUG |     [AB分担転記] 11行 [Ａオペレーター] / [フォークマン]
+2027/01/01 02:13:52 | format_converter.service | DEBUG |     [AB分担転記] 14行 [Ａオペレーター] / [フォークマン]
+2027/01/01 02:13:52 | format_converter.service | DEBUG |     [AB分担転記] 17行 [Ａオペレーター] / [フォークマン]
+2027/01/01 02:13:52 | format_converter.service | DEBUG |     [AB分担転記] 20行 [Ａオペレーター] / [フォークマン]
+2027/01/01 02:13:52 | format_converter.service | DEBUG |     [AB分担転記] 23行 [Ａオペレーター] / [フォークマン]
+2027/01/01 02:13:52 | format_converter.service | DEBUG |     [AB分担転記] 26行 [Ａオペレーター] / [フォークマン]
+2027/01/01 02:13:52 | format_converter.service | DEBUG | [ページ追加] 2枚目 : 貼付先=30 / 新カーソル=33 / 新データ終端=51
+2027/01/01 02:13:52 | format_converter.service | DEBUG |     [AB分担転記] 33行 [Ａオペレーター] / [フォークマン]
+2027/01/01 02:13:52 | format_converter.service | DEBUG |     [AB分担転記] 36行 [Ａオペレーター] / [フォークマン]
+2027/01/01 02:13:52 | format_converter.service | DEBUG |     [AB分担転記] 39行 [Ａオペレーター] / [フォークマン]
+2027/01/01 02:13:52 | format_converter.service | DEBUG |     [AB分担転記] 42行 [Ａオペレーター] / [フォークマン]
+2027/01/01 02:13:52 | format_converter.service | DEBUG | --- 旧書式 2枚目[作業標準２] スキャン開始 ---
+2027/01/01 02:13:52 | format_converter.service | DEBUG | [列検出] シート[作業標準２]
+2027/01/01 02:13:52 | format_converter.service | DEBUG |   作業手順 : 列2-8
+2027/01/01 02:13:52 | format_converter.service | DEBUG |   急所 : 列9-11
+2027/01/01 02:13:52 | format_converter.service | DEBUG |   使用治工具 : 列12-13
+2027/01/01 02:13:52 | format_converter.service | DEBUG |   判定基準 : 列14-14
+2027/01/01 02:13:52 | format_converter.service | DEBUG |   異常処置 : 列15-16
+2027/01/01 02:13:52 | format_converter.service | DEBUG |   備考 : 列17-27
+2027/01/01 02:13:52 | format_converter.service | DEBUG | [NO列検出] シート[作業標準２] 明細件数=10
+2027/01/01 02:13:52 | format_converter.service | DEBUG |       担当見出し発見(行3) : [Aオペレーター] / [フォークマン]
+2027/01/01 02:13:52 | format_converter.service | DEBUG | [AB分担判定(シート単位)] 作業標準２ : True
+2027/01/01 02:13:52 | format_converter.service | DEBUG |     [AB分担転記] 45行 [Aオペレーター] / [フォークマン]
+2027/01/01 02:13:52 | format_converter.service | DEBUG |     [AB分担転記] 48行 [Aオペレーター] / [フォークマン]
+2027/01/01 02:13:52 | format_converter.service | DEBUG |     [AB分担転記] 51行 [Aオペレーター] / [フォークマン]
+2027/01/01 02:13:52 | format_converter.service | DEBUG | [ページ追加] 3枚目 : 貼付先=53 / 新カーソル=56 / 新データ終端=74
+2027/01/01 02:13:52 | format_converter.service | DEBUG |     [AB分担転記] 56行 [Aオペレーター] / [フォークマン]
+2027/01/01 02:13:52 | format_converter.service | DEBUG |     [AB分担転記] 59行 [Aオペレーター] / [フォークマン]
+2027/01/01 02:13:52 | format_converter.service | DEBUG |     [AB分担転記] 62行 [Aオペレーター] / [フォークマン]
+2027/01/01 02:13:52 | format_converter.service | DEBUG |     [AB分担転記] 65行 [Aオペレーター] / [フォークマン]
+2027/01/01 02:13:52 | format_converter.service | DEBUG |     [AB分担転記] 68行 [Aオペレーター] / [フォークマン]
+2027/01/01 02:13:52 | format_converter.service | DEBUG |     [AB分担転記] 71行 [Aオペレーター] / [フォークマン]
+2027/01/01 02:13:52 | format_converter.service | DEBUG |     [AB分担転記] 74行 [Aオペレーター] / [フォークマン]
+2027/01/01 02:13:52 | format_converter.service | DEBUG | --- 旧書式 3枚目[作業標準3] スキャン開始 ---
+2027/01/01 02:13:52 | format_converter.service | DEBUG | [列検出] シート[作業標準3]
+2027/01/01 02:13:52 | format_converter.service | DEBUG |   作業手順 : 列2-8
+2027/01/01 02:13:52 | format_converter.service | DEBUG |   急所 : 列9-11
+2027/01/01 02:13:52 | format_converter.service | DEBUG |   使用治工具 : 列12-13
+2027/01/01 02:13:52 | format_converter.service | DEBUG |   判定基準 : 列14-14
+2027/01/01 02:13:52 | format_converter.service | DEBUG |   異常処置 : 列15-16
+2027/01/01 02:13:52 | format_converter.service | DEBUG |   備考 : 列17-27
+2027/01/01 02:13:52 | format_converter.service | DEBUG |   [列ズレ補正] 作業手順 : 見出し列=2(データ2行) より手前列=1(データ5行)が濃厚のため範囲を拡張
+2027/01/01 02:13:52 | format_converter.service | DEBUG | [NO列検出] シート[作業標準3] 明細件数=4
+2027/01/01 02:13:52 | format_converter.service | DEBUG | [AB分担判定(シート単位)] 作業標準3 : False
+2027/01/01 02:13:52 | format_converter.service | DEBUG | [ページ追加] 4枚目 : 貼付先=76 / 新カーソル=79 / 新データ終端=97
+2027/01/01 02:13:52 | format_converter.service | INFO | 配置計画: 旧書式 3 ページ → 新書式 4 ページ / 操作 286
+2027/01/01 02:13:52 | format_converter.excel_bridge | INFO | Excel ブリッジ(新書式への書き込み): {ROOT}/tests/fake_cscript/cscript //nologo //E:vbscript //I {APP}/format_converter/excel_bridge/bridge.vbs apply {LOCAL}/work/apply_0371e8l2/plan.tsv {APP}/templates_xlsx/原紙_作業標準.xlsx - {LOCAL}/output/転記結果_7-1-2_20270101_021352.xlsx {LOCAL}/work/apply_0371e8l2/result.tsv
+2027/01/01 02:13:52 | format_converter.excel_bridge | INFO | Excel ブリッジ(新書式への書き込み)の終わり方: 0.1秒 / 終了コード 0 / 最後に通った段階: done
+2027/01/01 02:13:52 | format_converter.service | INFO | 時間: 成功 7-1-2.xls 合計 0.2秒 / Excel起動(読み)=0.2 旧書式を開く=0.2 シートの読み取り=1.0 Excel終了(読み)=0.2 原紙の確認=0.0 配置計画=0.0 Excel起動(書き)=0.2 原紙を開いて写す=0.8 書き込み=0.8 保存=0.2 Excel終了(書き)=0.2 cscriptの起動ほか=0.5
+2027/01/01 02:13:52 | format_converter.jobs | INFO | 終了: 書式変換: 7-1-2.xls id=96928314ef8b state=done 0.2秒
+2027/01/01 02:13:57 | format_converter.app.routes.health | INFO | 停止要求を受け付けました (force=False)
+2027/01/01 02:13:57 | format_converter.server | INFO | 停止します: mode=main
+2027/01/01 02:13:58 | format_converter.server | INFO | 待ち受け終了: mode=main
+2027/01/01 02:13:58 | format_converter.launch_guard | INFO | ロックを消しました: main
+2027/01/01 02:13:58 | format_converter.launcher | INFO | 終了しました: mode=main

@@ -122,13 +122,20 @@ impl Drop for Env {
 
 /// 127.0.0.1 への小さな HTTP(プロキシを通さない)
 fn http(url: &str, method: &str, body: Option<&Value>) -> (u16, Value) {
+    let (status, body) = http_text(url, method, body, "");
+    // chunked のときは中の JSON だけを拾う
+    let json_text = body.find('{').map(|i| &body[i..body.rfind('}').map(|j| j + 1).unwrap_or(body.len())]).unwrap_or("");
+    (status, serde_json::from_str(json_text).unwrap_or(Value::Null))
+}
+
+fn http_text(url: &str, method: &str, body: Option<&Value>, token: &str) -> (u16, String) {
     let rest = url.strip_prefix("http://").unwrap();
     let (host, path) = rest.split_once('/').map(|(h, p)| (h, format!("/{p}"))).unwrap_or((rest, "/".into()));
     let mut s = TcpStream::connect(host).unwrap();
     s.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
     let data = body.map(|b| b.to_string()).unwrap_or_default();
     let req = format!(
-        "{method} {path} HTTP/1.1\r\nHost: {host}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{data}",
+        "{method} {path} HTTP/1.1\r\nHost: {host}\r\nContent-Type: application/json\r\nX-Tool-Token: {token}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{data}",
         data.len()
     );
     s.write_all(req.as_bytes()).unwrap();
@@ -136,10 +143,7 @@ fn http(url: &str, method: &str, body: Option<&Value>) -> (u16, Value) {
     let _ = s.read_to_end(&mut raw);
     let text = String::from_utf8_lossy(&raw).to_string();
     let status = text.split_whitespace().nth(1).and_then(|c| c.parse().ok()).unwrap_or(0);
-    let body = text.split_once("\r\n\r\n").map(|x| x.1).unwrap_or("");
-    // chunked のときは中の JSON だけを拾う
-    let json_text = body.find('{').map(|i| &body[i..body.rfind('}').map(|j| j + 1).unwrap_or(body.len())]).unwrap_or("");
-    (status, serde_json::from_str(json_text).unwrap_or(Value::Null))
+    (status, text.split_once("\r\n\r\n").map(|x| x.1).unwrap_or("").to_string())
 }
 
 fn alive_post(url: &str, body: Value) {
@@ -258,4 +262,94 @@ fn port_option_never_falls_back() {
     let (pid, ev, _out) = e.launch(&["--browser", "--launcher-protocol", "1", "--port", &port], &[]);
     assert_eq!(e.wait_exit(pid, Duration::from_secs(60)), Some(1));
     assert_eq!((ev["event"].clone(), ev["code"].clone()), (json!("error"), json!("bind_failed")));
+}
+
+/// 前の版(Python 0.2.4)が本当に残したデータ(tests/samples/old_0_2_4)を置く
+fn put_old_data(to: &Path, local: &Path) {
+    fn copy(from: &Path, to: &Path, local: &str) {
+        for e in std::fs::read_dir(from).unwrap().flatten() {
+            let (a, b) = (e.path(), to.join(e.file_name()));
+            if a.is_dir() {
+                copy(&a, &b, local);
+                continue;
+            }
+            std::fs::create_dir_all(to).unwrap();
+            let raw = std::fs::read(&a).unwrap();
+            match String::from_utf8(raw.clone()) {
+                Ok(t) => std::fs::write(&b, t.replace("{LOCAL}", local)).unwrap(),
+                Err(_) => std::fs::write(&b, raw).unwrap(),
+            }
+        }
+    }
+    copy(&root().join("rs/tests/samples/old_0_2_4"), to, &local.display().to_string().replace('\\', "/"));
+}
+
+fn files(d: &Path) -> Vec<(PathBuf, Vec<u8>)> {
+    let mut out = vec![];
+    for e in std::fs::read_dir(d).unwrap().flatten() {
+        if e.path().is_dir() {
+            out.extend(files(&e.path()));
+        } else {
+            out.push((e.path(), std::fs::read(e.path()).unwrap()));
+        }
+    }
+    out.sort();
+    out
+}
+
+/// 前の版の設定・出力・前回の結果・処理の一覧・記録が、そのまま見える。元の中身は変えない
+fn sees_old_data(e: &mut Env, extra: &[(&str, &str)]) {
+    let local = e.dir.join("local");
+    let (pid, ev) = e.ready(extra);
+    let url = ev["url"].as_str().unwrap().to_string();
+    let (_, html) = http_text(&format!("{url}convert"), "GET", None, "");
+    let token = regex::Regex::new(r#"token: "([^"]+)"#).unwrap().captures(&html).unwrap()[1].to_string();
+    let get = |p: &str| serde_json::from_str::<Value>(&http_text(&format!("{url}{p}"), "GET", None, &token).1).unwrap();
+    let st = get("api/convert/state");
+    assert_eq!(st["defaults"]["pitch"], 3, "{st}");
+    assert_eq!(st["outputs"][0]["name"], "転記結果_7-1-2_20270101_021352.xlsx", "{st}");
+    assert_eq!(st["last"]["new_pages"], 4);
+    let jobs = get("api/jobs");
+    assert_eq!(jobs["recent"][0]["label"], "書式変換: 7-1-2.xls", "{jobs}");
+    let set = get("api/settings/state").to_string();
+    assert!(set.contains("3650") && set.contains("analysis/fixtures/old"), "{set}");
+    assert_eq!(e.run(&["--stop"]).0, 0);
+    e.wait_exit(pid, Duration::from_secs(20));
+    let conf: Value = serde_json::from_str(&std::fs::read_to_string(local.join("data/user_config.json")).unwrap()).unwrap();
+    assert_eq!((&conf["step_row_pitch"], &conf["log_keep_days"]), (&json!(3), &json!(3650)));
+    let log = std::fs::read_to_string(local.join("logs/formatconverter/formatconverter_記録_vm_20270101.jsonl")).unwrap();
+    assert!(log.contains("\"0.2.4\"") || log.contains("0.2.4"));
+}
+
+#[test]
+fn old_version_data_is_taken_over() {
+    let mut e = Env::new();
+    e.vars.retain(|(k, _)| k != "FORMAT_CONVERTER_CONFIG_PATH" && k != "FORMAT_CONVERTER_LOG_DIR");
+    let local = e.dir.join("local");
+    put_old_data(&local, &local);
+    let before = files(&local.join("output"));
+    sees_old_data(&mut e, &[]);
+    assert!(files(&local.join("output")) == before);
+}
+
+/// Store 版の Python が使っていた場所(振り替え先)のデータは、1 回だけ写す。元は残し、消した物を戻さない
+#[test]
+fn store_python_data_is_copied_once() {
+    let mut e = Env::new();
+    e.vars.retain(|(k, _)| k != "FORMAT_CONVERTER_CONFIG_PATH" && k != "FORMAT_CONVERTER_LOG_DIR");
+    let local = e.dir.join("local");
+    let packages = e.dir.join("Packages");
+    let store = packages.join("PythonSoftwareFoundation.Python.3.12_abc/LocalCache/Local/ExcelFormatConverter");
+    put_old_data(&store, &local);
+    let before = files(&store);
+    let env = packages.display().to_string();
+    let extra = [("FORMAT_CONVERTER_STORE_PACKAGES", env.as_str())];
+    sees_old_data(&mut e, &extra);
+    assert!(files(&store) == before, "元が変わった");
+    let out = local.join("output/転記結果_7-1-2_20270101_021352.xlsx");
+    std::fs::remove_file(&out).unwrap();
+    let (pid, _) = e.ready(&extra);
+    assert_eq!(e.run(&["--stop"]).0, 0);
+    e.wait_exit(pid, Duration::from_secs(20));
+    assert!(!out.exists(), "消した出力が戻った");
 }

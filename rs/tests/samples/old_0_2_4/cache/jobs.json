@@ -1,0 +1,130 @@
+{
+ "running": null,
+ "recent": [
+  {
+   "id": "96928314ef8b",
+   "kind": "convert",
+   "label": "書式変換: 7-1-2.xls",
+   "state": "done",
+   "pct": 100,
+   "message": "",
+   "started_at": 1798737232.2211041,
+   "finished_at": 1798737232.395902,
+   "ok": true,
+   "summary": "旧書式 3ページ → 新書式 4ページ / 明細 24件 / 0.2秒 / 転記結果_7-1-2_20270101_021352.xlsx",
+   "error": "",
+   "steps": [
+    {
+     "label": "旧書式ブックを読み取ります(Excel)",
+     "started_at": 1798737232.2216122,
+     "finished_at": 1798737232.2598202,
+     "ok": true
+    },
+    {
+     "label": "Excel を起動しています(読み取り)",
+     "started_at": 1798737232.2598202,
+     "finished_at": 1798737232.259837,
+     "ok": true
+    },
+    {
+     "label": "旧書式ブックを開いています",
+     "started_at": 1798737232.259837,
+     "finished_at": 1798737232.2614694,
+     "ok": true
+    },
+    {
+     "label": "シート 1/3 を読み取っています",
+     "started_at": 1798737232.2614694,
+     "finished_at": 1798737232.2637885,
+     "ok": true
+    },
+    {
+     "label": "シート 2/3 を読み取っています",
+     "started_at": 1798737232.2637885,
+     "finished_at": 1798737232.265117,
+     "ok": true
+    },
+    {
+     "label": "シート 3/3 を読み取っています",
+     "started_at": 1798737232.265117,
+     "finished_at": 1798737232.267828,
+     "ok": true
+    },
+    {
+     "label": "Excel を閉じています(読み取り)",
+     "started_at": 1798737232.267828,
+     "finished_at": 1798737232.3006246,
+     "ok": true
+    },
+    {
+     "label": "原紙を確かめています",
+     "started_at": 1798737232.3006246,
+     "finished_at": 1798737232.3056648,
+     "ok": true
+    },
+    {
+     "label": "転記先を決めています",
+     "started_at": 1798737232.3056648,
+     "finished_at": 1798737232.325866,
+     "ok": true
+    },
+    {
+     "label": "新書式へ書き込みます(Excel)",
+     "started_at": 1798737232.325866,
+     "finished_at": 1798737232.3581717,
+     "ok": true
+    },
+    {
+     "label": "Excel を起動しています(書き込み)",
+     "started_at": 1798737232.3581717,
+     "finished_at": 1798737232.3589869,
+     "ok": true
+    },
+    {
+     "label": "原紙を開いています",
+     "started_at": 1798737232.3589869,
+     "finished_at": 1798737232.3590257,
+     "ok": true
+    },
+    {
+     "label": "原紙の写しを作っています",
+     "started_at": 1798737232.3590257,
+     "finished_at": 1798737232.359033,
+     "ok": true
+    },
+    {
+     "label": "新書式へ書き込んでいます",
+     "started_at": 1798737232.359033,
+     "finished_at": 1798737232.3590553,
+     "ok": true
+    },
+    {
+     "label": "保存しています",
+     "started_at": 1798737232.3590553,
+     "finished_at": 1798737232.3590596,
+     "ok": true
+    },
+    {
+     "label": "Excel を閉じています(書き込み)",
+     "started_at": 1798737232.3590596,
+     "finished_at": 1798737232.3927736,
+     "ok": true
+    },
+    {
+     "label": "転記ログをまとめています",
+     "started_at": 1798737232.3927736,
+     "finished_at": 1798737232.3943331,
+     "ok": true
+    },
+    {
+     "label": "終わりました",
+     "started_at": 1798737232.3943331,
+     "finished_at": 1798737232.395902,
+     "ok": true
+    }
+   ],
+   "cancellable": true,
+   "cancel_requested": false
+  }
+ ]
+}

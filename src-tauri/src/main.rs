@@ -296,7 +296,7 @@ fn run_second() {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let has = |f: &str| args.iter().any(|a| a == f);
-    if has("--status") || has("--stop") || has("--browser") || has("--version") {
+    if has("--status") || has("--stop") || has("--browser") || has("--version") || has("--check") {
         attach_console();
     }
     let code = format_converter::app_main::cli(&args, true);
