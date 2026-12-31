@@ -3,3 +3,5 @@ __pycache__/
 target/
 node_modules/
 dist/
+package-lock.json
+e2e_out/

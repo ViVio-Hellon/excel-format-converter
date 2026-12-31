@@ -1,0 +1,131 @@
+# ExcelFormatConverter.exe を作って確かめる。
+#   linux  : 前の版(Python 0.2.4)の答えの見本との突き合わせ(HTTP の応答・残るファイル)・画面の通し試験
+#   windows: 業務の処理・VBA の実出力との照合・本物の cscript で bridge.vbs・配布物づくり
+#            → Python の無い状態で: 標準出力・連携契約 v1(-Strict)・窓・画面の操作(ブラウザ版と窓)
+# Excel は入っていないので、Excel を動かす所は代役(tests/fake_cscript・tests/vbs)。本物は実機で確かめる。
+# run: の中は英数字だけ(Windows PowerShell 5.1 は BOM の無い一時スクリプトの日本語を化かす)
+name: windows
+
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TZ: Asia/Tokyo
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rs
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: 業務の処理・見本との突き合わせ
+        working-directory: rs
+        # bridge_vbs は本物の cscript がある windows で流す
+        run: cargo test --lib --test golden --test golden_vba --test http_parity --test contract --test records --test bridge_stop
+      - name: 試験の道具
+        working-directory: tools
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          npm test
+      - name: 画面の通し試験(ブラウザ版)
+        run: node tests/e2e/e2e.mjs --exe rs/target/debug/format_converter --out e2e_out
+      - uses: actions/upload-artifact@v5
+        if: failure()
+        with:
+          name: e2e-linux
+          path: e2e_out
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      DIST: ${{ github.workspace }}\dist\ExcelFormatConverter
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            rs
+            src-tauri
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: 日本の時刻にする
+        run: tzutil /s "Tokyo Standard Time"
+      - name: 業務の処理・VBA の実出力との照合・本物の cscript・前の版のデータ
+        working-directory: rs
+        run: cargo test
+      - name: exe の試験
+        working-directory: src-tauri
+        run: cargo test
+      - name: exe を作る
+        working-directory: src-tauri
+        run: cargo build --release
+      - name: 試験の道具
+        working-directory: tools
+        shell: bash
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install chromium
+          npm test
+      - name: 配布物を作る
+        shell: bash
+        run: node tools/make_exe_dist.mjs --exe src-tauri/target/release/ExcelFormatConverter.exe --out "$DIST" --force --zip
+      # ここから先は Python の無い状態
+      - name: Python を PATH から外す
+        shell: powershell
+        run: |
+          $keep = $env:PATH -split ';' | Where-Object { $_ -and -not (Test-Path (Join-Path $_ 'python.exe')) -and -not (Test-Path (Join-Path $_ 'python3.exe')) -and -not (Test-Path (Join-Path $_ 'py.exe')) }
+          $path = $keep -join ';'
+          [System.IO.File]::AppendAllText($env:GITHUB_ENV, "PATH=$path`n")
+      - name: Python が見つからないことを確かめる
+        shell: powershell
+        run: |
+          foreach ($n in 'python', 'pythonw', 'python3', 'py') { if (Get-Command $n -ErrorAction SilentlyContinue) { Write-Host "found: $n"; exit 1 } }
+          $py = Get-ChildItem $env:DIST -Recurse -Include *.py, *.pyc, *.pyd
+          if ($py) { Write-Host "python files in dist"; exit 1 }
+          Write-Host 'no python'
+      - name: 標準出力がパイプと bat で取れる(契約 2・8)
+        shell: powershell
+        env:
+          FORMAT_CONVERTER_QUIET: "1"
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File contract/stdout_probe.ps1 -Dir $env:DIST
+      # -Modes は省く(既定で desktop と browser の両方)
+      - name: 連携契約 v1 の確認(両モード・-Strict)
+        shell: powershell
+        env:
+          FORMAT_CONVERTER_QUIET: "1"
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File contract/contract_check.ps1 -Exe "$env:DIST\ExcelFormatConverter.exe" -AppId nlm.excel-format-converter -Strict
+      - name: 窓を起こす(待ち受けない・2つ目・閉じる・子が残らない)
+        run: node tools/desktop_smoke.mjs --exe "$env:DIST\ExcelFormatConverter.exe"
+      - name: 画面の操作(ブラウザ版)
+        run: node tests/e2e/e2e.mjs --exe "$env:DIST\ExcelFormatConverter.exe" --alone --out e2e_out/browser
+      - name: 画面の操作(窓)
+        run: node tests/e2e/e2e.mjs --exe "$env:DIST\ExcelFormatConverter.exe" --alone --window --out e2e_out/window
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: e2e-windows
+          path: e2e_out
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v5
+        with:
+          name: ExcelFormatConverter-windows
+          path: dist/ExcelFormatConverter
