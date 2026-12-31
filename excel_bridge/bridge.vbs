@@ -1,4 +1,4 @@
-' bridge.vbs -- let Python drive Excel for the work-standard format converter.
+' bridge.vbs -- let the tool drive Excel for the work-standard format converter.
 '
 '   cscript //nologo bridge.vbs read  <book.xls>  <out.tsv>  [<options.tsv>]
 '       dump the worksheets of <book> (values as VBA sees them, merges, fonts, shapes).
@@ -7,8 +7,8 @@
 '   cscript //nologo bridge.vbs apply <plan.tsv> <template.xlsx> <oldbook|-> <out.xlsx> <result.tsv>
 '       copy the template sheet into a new workbook, run the plan line by line, save
 '
-' Python (format_converter/excel_bridge/runner.py) starts this with cscript.exe, so
-' no extra Python package is needed on the line PCs. Excel must be installed.
+' The exe (rs/src/bridge.rs) starts this with cscript.exe, so
+' nothing extra is needed on the line PCs. Excel must be installed.
 '
 ' Files are UTF-16LE with BOM, CRLF, tab separated. Cell escaping: \t \n \r \\
 '
@@ -27,14 +27,14 @@
 ' Exit codes: 0 ok, 2 usage, 3 file not found, 4 no Excel, 5 cannot open a book, 6 no template sheet,
 ' 7 bad plan line, 8 shape without old book, 9 a script error (the message names the step),
 ' 10 cancelled (the cancel file named in the options / plan appeared; Excel is closed first).
-' Progress goes to stdout as "step <TAB> name <TAB> Timer" so Python can show where a run is, time
-' each step and say where it stopped. "excel <TAB> hwnd" names Excel's window (Python can end that
+' Progress goes to stdout as "step <TAB> name <TAB> Timer" so the exe can show where a run is, time
+' each step and say where it stopped. "excel <TAB> hwnd" names Excel's window (the exe can end that
 ' Excel if the run has to be killed).
 '
 ' This file is ASCII only on purpose: WSH reads .vbs in the system ANSI code page.
 ' Every Japanese word (sheet names, log text) comes from the plan file.
 '
-' tests/test_bridge_vbs_run.py runs this file under Wine with a fake Excel written in VBScript
+' rs/tests/bridge_vbs.rs runs this file (cscript or Wine) with a fake Excel written in VBScript
 ' (tests/vbs/fake_excel.vbs). Collections are read with an explicit .Item(...) (the same thing
 ' in Excel) because Wine's VBScript cannot pass an index through to a script class's default member.
 Option Explicit
@@ -49,7 +49,7 @@ Dim xl
 Dim outWb, outWs, logWs, tplWs, oldWb, keepSystem, logRow, results, sheetOut, sheetLog, sheetTpl, shapeState
 ' where the run is now (named in the error message when a script error stops it)
 Dim stepName: stepName = "start"
-' read options (Python's rules.sheet_excluded) and the cancel file
+' read options (rules::sheet_excluded) and the cancel file
 Dim skipNames: skipNames = Array()
 Dim needPrefix: needPrefix = ""
 Dim cancelPath: cancelPath = ""
@@ -93,13 +93,13 @@ Sub Main()
   Progress "done"
 End Sub
 
-' "step <TAB> name <TAB> seconds since midnight": Python times each step from these
+' "step <TAB> name <TAB> seconds since midnight": the exe times each step from these
 Sub Progress(name)
   stepName = name
   WScript.Echo "step" & vbTab & name & vbTab & NumText(Timer)
 End Sub
 
-' Excel's window handle: Python turns it into the process id, to end this Excel if it must
+' Excel's window handle: the exe turns it into the process id, to end this Excel if it must
 Sub ReportExcel()
   On Error Resume Next
   Dim h: h = xl.Hwnd
@@ -131,7 +131,7 @@ Sub ReadOptions(path)
   Next
 End Sub
 
-' Python makes the cancel file when someone presses Cancel: stop here (Fail closes Excel)
+' The exe makes the cancel file when someone presses Cancel: stop here (Fail closes Excel)
 Sub CheckCancel()
   If cancelPath <> "" Then
     If fso.FileExists(cancelPath) Then Fail 10, "cancelled at " & stepName
@@ -200,13 +200,13 @@ Sub DoRead(bookPath, outPath)
       DumpSheet f, ws, i, True
     End If
   Next
-  ' end marker: Python treats a file without it as a failed read (cscript may exit 0 on a script error)
+  ' end marker: the exe treats a file without it as a failed read (cscript may exit 0 on a script error)
   f.WriteLine "END" & vbTab & n
   f.Close
   wb.Close False
 End Sub
 
-' The same test as Python's rules.sheet_excluded (layout.select_page_sheets): exact name or prefix
+' The same test as rules::sheet_excluded (layout::select_page_sheets): exact name or prefix
 ' in the exclude list, or missing the required prefix
 Function SkipSheet(name)
   Dim i

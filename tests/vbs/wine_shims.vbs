@@ -1,5 +1,5 @@
 ' wine_shims.vbs -- built-in functions that Wine's VBScript does not have (tests only).
-' Windows has them; tests/test_bridge_vbs_run.py appends this file only to its Wine copy of bridge.vbs.
+' Windows has them; rs/tests/bridge_vbs.rs appends this file only to its Wine copy of bridge.vbs.
 
 ' Join(array, delimiter): the same result for the 1-D arrays bridge.vbs joins
 Function Join(a, d)

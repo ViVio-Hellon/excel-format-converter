@@ -129,7 +129,6 @@ impl AppConfig {
     pub fn display_name(&self) -> String { self.s("/display_name") }
     pub fn version(&self) -> String { self.s("/version") }
     pub fn version_label(&self) -> String { format!("{VERSION_PREFIX}{}", self.version()) }
-    pub fn host(&self) -> String { self.s("/server/host") }
     pub fn health_poll_seconds(&self) -> i64 { self.n("/monitoring/health_poll_seconds", 15) }
     pub fn job_poll_ms(&self) -> i64 { self.n("/monitoring/job_poll_ms", 300) }
     pub fn local_dir_name(&self) -> String { self.s("/local_dir_name") }
@@ -202,6 +201,6 @@ mod tests {
         std::fs::write(&p, r#"{"version":"1.2.3"}"#).unwrap();
         let c = AppConfig::load_from(&p);
         assert_eq!(c.version_label(), "VER1.2.3");
-        assert_eq!(c.host(), "127.0.0.1"); // 書いていない値は既定値
+        assert_eq!((c.app_id().as_str(), c.job_poll_ms()), ("nlm.excel-format-converter", 300)); // 書いていない値は既定値
     }
 }

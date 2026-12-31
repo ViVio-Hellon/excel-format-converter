@@ -1,6 +1,6 @@
 # analysis — VBA 解析と照合の材料
 
-実装ではありません。VBA と同じ結果を出せることを確かめるための材料と道具です。
+実装ではありません。VBA と同じ結果を出せることを確かめるための材料です。
 
 ## 中身
 
@@ -8,21 +8,14 @@
 |---|---|
 | `vba_source/` | 解析した VBA(CP932 / CRLF のまま)。`modJisTransfer.bas`(本体)、`frmMode.frm/.frx`(起動フォーム)、`ExportSheet.bas`(構造書き出し)、`【◇】汎用.bas`(共通。使うのは `PATH_説明書` だけ) |
 | `fixtures/template/原紙_作業標準.xlsx` | 新書式 Z512-R01 の原紙 |
-| `fixtures/old/*.xls` | 旧書式4冊(7-1-2 / 7-3-1-1 / 11-3-1 / 14-5) |
+| `fixtures/old/*.xls` | 旧書式(7-1-2 / 7-3-1-1 / 11-3-1 / 14-5 と、あとから受け取った 3 冊) |
 | `fixtures/vba_output/*.xlsx` | 上の4冊を VBA で転記した実出力(文字列のみ・1行空け)。転記結果・転記ログの2シート |
-| `vba_sim.py` | VBA の文字列転記を手順どおりになぞる試算器 |
-| `compare.py` | 試算と VBA 実出力をセル単位で突き合わせる |
-| `dump_xls.py` | .xls のセル・結合・書体を書き出す |
-| `xls_shapes.py` | .xls の図形(写真・オートシェイプ等)の数と位置を数える |
 | `解析報告.html` | 解析・照合・移植方針の全体(アーティファクトと同じもの) |
 
-## 動かし方
+## 解析の道具
 
-```
-pip install xlrd openpyxl olefile      # 解析用。ラインPCには入れない
-python3 analysis/compare.py            # 4冊とも「不一致 0」なら一致
-python3 analysis/vba_sim.py analysis/fixtures/old/7-1-2.xls   # 1冊の試算の中身
-```
+`.xls` を書き出す・VBA の手順を試算する・突き合わせる道具は Python で書いていたので、0.3.0 で外しました(ブランチ `before-rust` の `analysis/*.py`)。
+書き出した結果は `tests/golden`(旧書式の格子・VBA 実出力・試算)にあり、`rs/tests/golden_vba.rs` がそれと照合します。
 
 ## 照合結果(2026-10-02)
 

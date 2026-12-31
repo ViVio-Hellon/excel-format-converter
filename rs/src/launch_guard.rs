@@ -189,6 +189,7 @@ mod tests {
 
     #[test]
     fn running_python_version_is_found_and_reused_pid_is_not() {
+        let _env = crate::env_lock();
         let d = tempfile::tempdir().unwrap();
         let g = guard(d.path());
         assert!(g.old_version().is_none());

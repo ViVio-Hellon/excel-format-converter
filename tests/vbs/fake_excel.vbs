@@ -1,10 +1,10 @@
-' fake_excel.vbs -- just enough of Excel for tests/test_bridge_vbs_run.py to run bridge.vbs
+' fake_excel.vbs -- just enough of Excel for rs/tests/bridge_vbs.rs to run bridge.vbs
 ' under Wine, where there is no Excel. Tests only; never shipped with the tool.
 '
 ' It is not a model of Excel in general: only the calls bridge.vbs makes, with the Excel
 ' behaviour that changes its output (text that is all digits becomes a number on write, deleting
 ' rows shrinks the print area and drops their page breaks, merges, fonts, shapes, the clipboard).
-' The rules are the same as tests/sheet_replay.py, so both can be checked against the VBA output.
+' The rules are the same as rs/tests/common/mod.rs (Replay), so both can be checked against the VBA output.
 '
 ' Wine's VBScript also needs one member per Public/Private line inside a class, and has no
 ' ChrW / AscW: the ideographic space and full-width digits come from the book file instead.

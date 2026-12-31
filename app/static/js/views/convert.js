@@ -1,5 +1,5 @@
 /*
-  書式変換(VBA frmMode)。判断はサーバ(presenters/convert.py)が済ませてある。
+  書式変換(VBA frmMode)。判断はサーバ(rs/src/convert.rs)が済ませてある。
   ここは選んだものを送り、進み具合と結果を並べるだけ。
 */
 

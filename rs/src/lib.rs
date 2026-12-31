@@ -26,3 +26,10 @@ pub mod desktop;
 pub mod idle;
 pub mod launch_guard;
 pub mod store_migrate;
+
+/// 単体の試験で環境変数(ローカル領域の場所)を差し替える間だけ持つ錠。試験は同じプロセスで並んで走るため
+#[cfg(test)]
+pub(crate) fn env_lock() -> std::sync::MutexGuard<'static, ()> {
+    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    LOCK.lock().unwrap_or_else(|e| e.into_inner())
+}

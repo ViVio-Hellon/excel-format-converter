@@ -71,10 +71,10 @@ jobs:
         run: tzutil /s "Tokyo Standard Time"
       - name: 業務の処理・VBA の実出力との照合・本物の cscript・前の版のデータ
         working-directory: rs
-        run: cargo test
+        run: cargo test --no-fail-fast
       - name: exe の試験
         working-directory: src-tauri
-        run: cargo test
+        run: cargo test --no-fail-fast
       - name: exe を作る
         working-directory: src-tauri
         run: cargo build --release

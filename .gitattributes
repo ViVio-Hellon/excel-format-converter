@@ -6,7 +6,7 @@
 #
 # 中身は **CP932(Shift-JIS)** で保存する。`.bat` は cmd.exe が
 # コンソールのコードページで、`.vbs` は WSH がシステムANSIで読むため。
-# UTF-8で保存し直すと現場で文字化けする。`tests/test_launch_files.py`
+# UTF-8で保存し直すと現場で文字化けする。`tools/exe_entry.test.mjs`
 # が文字コードと改行の両方を見ている。
 #
 # `working-tree-encoding` は使わない。この道具はgitではなく

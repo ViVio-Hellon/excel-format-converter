@@ -372,6 +372,7 @@ mod tests {
 
     #[test]
     fn one_at_a_time() {
+        let _env = crate::env_lock();
         let dir = tempfile::tempdir().unwrap();
         std::env::set_var("FORMAT_CONVERTER_LOCAL_DIR", dir.path());
         let (tx, rx) = std::sync::mpsc::channel::<()>();
