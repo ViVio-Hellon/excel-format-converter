@@ -115,7 +115,7 @@ async fn screens_and_api_answer_the_same() {
     let back = |s: &str| s.replace(&root, "{ROOT}").replace(&app, "{APP}").replace(&day, "{TODAY}");
     // 見本を取った PC の名前(vm)と家のフォルダ(/root)に読み替える
     let (host, home) = (logging::host_name(), format!("\"{}\"", std::env::var("HOME").unwrap()));
-    let here = |s: &str| s.replace(&home, "\"/root\"").replace(&format!(">{host}<"), ">vm<").replace(&format!("\"pc_name\":\"{host}\""), "\"pc_name\":\"vm\"");
+    let here = |s: &str| s.replace(&home, "\"/root\"").replace(&format!(">{host}<"), ">vm<").replace(&format!("\"{host}\""), "\"vm\"");
     let write = |f: &Value| {
         let p = PathBuf::from(fill(f["path"].as_str().unwrap()));
         std::fs::create_dir_all(p.parent().unwrap()).unwrap();

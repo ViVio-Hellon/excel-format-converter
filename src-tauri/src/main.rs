@@ -24,7 +24,7 @@ use std::time::Duration;
 use format_converter::{control, desktop};
 use tauri::http::{Request, Response};
 use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent};
-use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind, MessageDialogResult};
+use rfd::{AsyncMessageDialog, MessageButtons, MessageDialogResult, MessageLevel};
 
 /// 画面の宛先の名前。本体の `web::BRIDGE_HOSTS`と揃える
 const SCHEME: &str = "app";
@@ -149,13 +149,7 @@ fn confirm_close(app: AppHandle, core: Arc<desktop::Core>) {
                 .ok()
                 .and_then(|v| v.get("message").and_then(|m| m.as_str()).map(str::to_string))
                 .unwrap_or_else(|| "実行中の処理があります。終了しますか?".into());
-            let answer = app
-                .dialog()
-                .message(message)
-                .title(TITLE)
-                .kind(MessageDialogKind::Warning)
-                .buttons(MessageDialogButtons::OkCancelCustom(QUIT_YES.into(), QUIT_NO.into()))
-                .blocking_show_with_result();
+            let answer = ask_quit(&app, message);
             if chose_quit(&answer) {
                 let _ = core.handle("POST", "/api/shutdown", &json, br#"{"force": true}"#.to_vec());
                 exit_soon(app);
@@ -167,13 +161,33 @@ fn confirm_close(app: AppHandle, core: Arc<desktop::Core>) {
     });
 }
 
+/// × の確かめの窓を出して、答えを待つ(出せなかったら「やめる」)。
+///
+/// tauri-plugin-dialog は使わない。あの部品は画面の `window.confirm()` を「必ず真になる別物」に
+/// 差し替えるので、「削除しますか?」「中断しますか?」が確かめずに進んでしまう。
+fn ask_quit(app: &AppHandle, message: String) -> MessageDialogResult {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let shown = app.run_on_main_thread(move || {
+        let dialog = AsyncMessageDialog::new()
+            .set_title(TITLE)
+            .set_description(message)
+            .set_level(MessageLevel::Warning)
+            .set_buttons(MessageButtons::OkCancelCustom(QUIT_YES.into(), QUIT_NO.into()))
+            .show();
+        tauri::async_runtime::spawn(async move {
+            let _ = tx.send(dialog.await);
+        });
+    });
+    shown.ok().and_then(|_| rx.recv().ok()).unwrap_or(MessageDialogResult::Cancel)
+}
+
 /// × の確かめの窓のボタン。
 const QUIT_YES: &str = "終了する";
 const QUIT_NO: &str = "やめる";
 
 /// × の確かめの窓で「終了する」を押したか。**はっきり「終了する」のときだけ真。**
 ///
-/// 窓の答えの読み方は部品(tauri-plugin-dialog)まかせにしない ── 窓が出せなかった・
+/// 窓の答えの読み方は部品(rfd)まかせにしない ── 窓が出せなかった・
 /// 窓の × で閉じた・知らない答え は、どれも「やめる」(終わらない)。確かめが黙って
 /// 「はい」になると、途中の転記が中断される。
 fn chose_quit(answer: &MessageDialogResult) -> bool {
@@ -234,7 +248,6 @@ fn run_desktop() {
                 let _ = window.set_focus();
             }
         }))
-        .plugin(tauri_plugin_dialog::init())
         .register_asynchronous_uri_scheme_protocol(SCHEME, move |_ctx, request, responder| {
             let core = for_protocol.clone();
             // 要求ごとに別のスレッドで答える(画面は見張り・心拍・操作を同時に出す)
