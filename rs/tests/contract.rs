@@ -159,9 +159,7 @@ fn ready_url_health_status_and_stop() {
     let url = ev["url"].as_str().unwrap().to_string();
     let re = regex::Regex::new(r"^http://127\.0\.0\.1:\d+/$").unwrap();
     assert!(re.is_match(&url), "url は入口だけ: {url}");
-    let conf: Value = serde_json::from_str(&std::fs::read_to_string(root().join("config/app.json")).unwrap()).unwrap();
-    let port: u64 = url.rsplit(':').next().unwrap().trim_end_matches('/').parse().unwrap();
-    assert_ne!(json!(port), conf["server"]["roles"]["main"]["port"], "設定のポート番号を使っている");
+    assert_ne!(url, "http://127.0.0.1:8753/", "前の版の固定ポートを使っている");
     let (st, h) = http(&format!("{url}api/health"), "GET", None);
     assert_eq!((st, h["app_id"].clone(), h["pid"].clone(), h["ready"].clone()), (200, json!("nlm.excel-format-converter"), json!(pid), json!(true)));
     let (code, out) = e.run(&["--status"]);

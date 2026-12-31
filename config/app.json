@@ -1,20 +1,10 @@
 {
   "app_id": "nlm.excel-format-converter",
   "display_name": "作業標準書 書式変換",
-  "version": "0.2.4",
+  "version": "0.3.0",
   "monitor_level": 2,
 
   "local_dir_name": "ExcelFormatConverter",
-
-  "server": {
-    "host": "127.0.0.1",
-    "port_retry": 3,
-    "roles": {
-      "main": {
-        "port": 8753
-      }
-    }
-  },
 
   "monitoring": {
     "health_poll_seconds": 15,

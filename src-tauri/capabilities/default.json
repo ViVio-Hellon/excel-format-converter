@@ -1,0 +1,10 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "業務画面から呼んでよいもの(窓の基本だけ)",
+  "windows": ["main"],
+  "remote": {
+    "urls": ["http://app.localhost/*", "app://localhost/*"]
+  },
+  "permissions": ["core:default"]
+}

@@ -6,6 +6,7 @@
 import { api } from "../api.js";
 import { toast, toastError } from "../toast.js";
 import * as tabs from "../tabs.js";
+import * as dirty from "../dirty.js";
 import * as logTab from "./log_tab.js";
 
 const el = {};
@@ -87,6 +88,15 @@ function render(state) {
   showReal(el.outputDirReal, state.output_dir_real);
   logTab.render(state.log);
   if (el.settingsTabs) tabs.setBadges(el.settingsTabs, state.tab_badges);
+  shown = fieldValues();
+}
+
+/* 保存していない変更(連携契約 v1): サーバから受け取った値と、いまの欄が違うか */
+const FIELDS = ["template", "outputDir", "sourceDir", "manual", "pitch", "logDir", "logKeepDays"];
+let shown = "";
+
+function fieldValues() {
+  return JSON.stringify(FIELDS.map((id) => document.getElementById(id)?.value ?? null));
 }
 
 async function refresh() {
@@ -203,4 +213,6 @@ export function start(state) {
     if (go && el.settingsTabs) tabs.select(el.settingsTabs, go.dataset.goto);
   });
   render(state);
+  // 画面を移ったら(欄が無くなったら)捨てたことになる
+  dirty.register(() => el.template.isConnected && fieldValues() !== shown);
 }

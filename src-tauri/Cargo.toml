@@ -1,0 +1,33 @@
+# 作業標準書 書式変換(exe は 1 つ: ExcelFormatConverter.exe)。窓(Tauri)はここ、業務の処理は Rust の本体 `../rs`(format_converter)。
+# 引数なし = デスクトップ版(ポートを開かない)/ --browser = ブラウザ版 / --status / --stop(連携契約 v1)。
+[package]
+name = "excel-format-converter-desktop"
+version = "0.3.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "ExcelFormatConverter"
+path = "src/main.rs"
+
+[features]
+# `cargo build --release` だけで配れる exe にする(Tauri の作法)
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-single-instance = "2"
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+format_converter = { path = "../rs" }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

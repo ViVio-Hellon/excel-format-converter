@@ -9,6 +9,7 @@
 import { api } from "./api.js";
 import * as nav from "./nav.js";
 import * as unsaved from "./unsaved.js";
+import * as dirty from "./dirty.js";
 
 // 何回続けて失敗したら「切れた」と見なすか。
 // 1回の取りこぼしで赤帯を出すと、かえって信用されなくなる
@@ -42,17 +43,23 @@ async function beat() {
    こちらが生きていることを伝える (基盤仕様書 2.8「自動終了」)
 
    **窓が無いアプリなので、タブを閉じたら終わったつもりになる。**
-   ところが Python は動いたままで、次の起動が「すでに起動しています」
+   ところが本体は動いたままで、次の起動が「すでに起動しています」
    と判定し、入れ替えた新しい版がいつまでも動かない。
 
    そこで、開いているあいだは心拍を送る。閉じたことは `sendBeacon` で
    即座に伝える ── 閉じる瞬間の `fetch` は破棄されることがあるが、
    `sendBeacon` はブラウザが送りきってくれる。
    ================================================================ */
+let toldDirty = false;      // 前に伝えた「未保存か」
+
 function alive(body) {
   // このタブの番号も渡す(画面ごとに生き死にを数える)。`sendBeacon` は
   // ヘッダを付けられないので本文に入れる
-  const payload = JSON.stringify({ ...(body || {}), screen_id: window.APP.screenId || "" });
+  // 表か裏か(visible)と、保存していない変更(dirty)を必ず付ける(連携契約 v1)
+  toldDirty = dirty.isDirty();
+  const payload = JSON.stringify({
+    visible: isVisible(), ...(body || {}), dirty: toldDirty, screen_id: window.APP.screenId || "",
+  });
   // 閉じる・裏に回る瞬間は `sendBeacon`。**このあとタブが固まっても**
   // ブラウザが送りきってくれる(`fetch` は捨てられることがある)
   if (body && (body.leaving || body.visible === false) && navigator.sendBeacon) {
@@ -91,7 +98,7 @@ function alive(body) {
 */
 // 前の心拍の時刻。壁時計(`Date.now()`)と、時刻合わせで動かない時計(`performance.now()`)の2つ。
 // **スリープから戻った直後の壁時計は遅れていて、あとで追いつくことがある**(時計のずれ)ので、
-// 空いた長さは2つの大きいほうで見る(サーバの `idle_exit.py` と同じ考え方)
+// 空いた長さは2つの大きいほうで見る(サーバの `rs/src/idle.rs` と同じ考え方)
 let lastTick = Date.now();
 let lastPerf = performance.now();
 let lastResume = 0;
@@ -140,6 +147,9 @@ function startAlive() {
     }
     alive({ visible: isVisible() });
   }, period);
+
+  // 未保存かどうかが変わったら、次の心拍を待たずに伝える
+  setInterval(() => { if (dirty.isDirty() !== toldDirty) alive({}); }, 1000);
 
   // 閉じた。`pagehide` は再読込でも飛ぶが、**戻ってくれば次の心拍で
   // 取り消される**(サーバ側が猶予を持っている)

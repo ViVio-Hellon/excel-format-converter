@@ -1,20 +1,61 @@
-// 画面の通し試験(開発用)。tests/e2e/run.sh から呼ぶ。
-//   node tests/e2e/e2e.mjs <アプリのURL(?t=付き)> <作業フォルダ> <結果の出力フォルダ>
-// 1つの確認が失敗しても止めずに最後まで流し、結果を JSON と画面写真で残す。
-import fs from "fs";
-import path from "path";
-import { createRequire } from "module";
-import { pathToFileURL } from "url";
+// 画面の通し試験。exe を起こし、全部の画面・ボタン・ダイアログを操作する(Excel は tests/fake_cscript が演じる)。
+//   node tests/e2e/e2e.mjs --exe <exe> [--out <結果のフォルダ>]            ブラウザ版(--browser)
+//   node tests/e2e/e2e.mjs --exe <exe> --window [--out <結果のフォルダ>]   デスクトップ版の窓(WebView2 につなぐ。Windows だけ)
+// 1つの確認が失敗しても止めずに最後まで流し、結果を JSON と画面写真で残す。データは一時フォルダだけ。
+import fs from "node:fs";
+import net from "node:net";
+import path from "node:path";
+import { spawn } from "node:child_process";
+import { ROOT, WINDOWS, tempDir, isolatedEnv, withFakeExcel, launch, launchBrowser, loadPlaywright, run, sleep } from "../../tools/lib.mjs";
 
-// ES モジュールは NODE_PATH を見ないので、playwright の場所は自分で引く
-const require = createRequire(import.meta.url);
-const pwPath = require.resolve("playwright", { paths: (process.env.NODE_PATH || "").split(path.delimiter).filter(Boolean) });
-const pw = await import(pathToFileURL(pwPath).href);
-const chromium = pw.chromium || pw.default.chromium;
+const argv = process.argv.slice(2);
+const arg = (k) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : ""; };
+const exe = path.resolve(arg("--exe"));
+const windowMode = argv.includes("--window");
+const out = path.resolve(arg("--out") || tempDir("e2e_out_"));
+fs.mkdirSync(out, { recursive: true });
 
-const [appUrl, work, out] = process.argv.slice(2);
-const base = appUrl.split("/?")[0];
-const token = new URL(appUrl).searchParams.get("t");
+// 試験の材料: 旧書式4冊(英字名・日本語名)・読めないブック・Excel 以外・原紙のコピー・説明書
+const work = tempDir("e2e_work_"), home = tempDir("e2e_home_");
+const OLD = path.join(ROOT, "analysis", "fixtures", "old");
+for (const c of ["7-1-2", "7-3-1-1", "11-3-1", "14-5"]) fs.copyFileSync(path.join(OLD, `${c}.xls`), path.join(work, `${c}.xls`));
+for (const n of ["7-1-2_押し加工品段替え作業", "unknown", "noscript", "slow"]) fs.copyFileSync(path.join(OLD, "7-1-2.xls"), path.join(work, `${n}.xls`));
+fs.writeFileSync(path.join(work, "memo.txt"), "memo\n");
+fs.copyFileSync(path.join(ROOT, "templates_xlsx", "原紙_作業標準.xlsx"), path.join(work, "原紙_コピー.xlsx"));
+fs.writeFileSync(path.join(work, "説明書.html"), "<html><body>説明書</body></html>");
+const env = withFakeExcel(home, isolatedEnv(home), 0.6);
+// 配布物の exe は、自分の隣(か、埋め込み)だけで動くことも確かめる
+if (argv.includes("--alone")) delete env.FORMAT_CONVERTER_APP_ROOT;
+
+const chromiumPw = loadPlaywright();
+let app, browser, ctx, page, base;
+if (windowMode) {
+  const port = await new Promise((res) => { const s = net.createServer(); s.listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => res(p)); }); });
+  app = spawn(exe, [], { env: { ...env, FORMAT_CONVERTER_WEBVIEW_DEBUG_PORT: String(port) }, stdio: "ignore" });
+  for (let i = 0; i < 120 && !browser; i++) {
+    try { browser = await chromiumPw.chromium.connectOverCDP(`http://127.0.0.1:${port}`); } catch { await sleep(500); }
+  }
+  for (let i = 0; i < 120 && !page; i++) {
+    page = browser.contexts().flatMap((c) => c.pages()).find((p) => p.url().includes("app.localhost")) || null;
+    if (!page) await sleep(500);
+  }
+  ctx = page.context();
+  base = "http://app.localhost";
+} else {
+  const { child, first } = launch(exe, ["--browser", "--launcher-protocol", "1"], env);
+  app = child;
+  base = JSON.parse(await first).url.replace(/\/$/, "");
+  browser = await launchBrowser(chromiumPw);
+  ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, acceptDownloads: false });
+  page = await ctx.newPage();
+}
+let exited = null;
+app.on("exit", (code) => { exited = code ?? -1; });
+const cli = (...args) => run(exe, args, env);
+const appState = () => { try { return JSON.parse(cli("--status").out).state; } catch { return ""; } };
+console.log(`app: ${base}  窓: ${windowMode}  work: ${work}  out: ${out}`);
+
+let token = "";
 const results = [];
 const pageErrors = [];
 
@@ -23,6 +64,8 @@ function record(id, title, ok, detail = "") {
   console.log(`${ok ? "PASS" : "FAIL"} ${id} ${title}${detail ? " — " + String(detail).slice(0, 200) : ""}`);
 }
 async function check(id, title, fn) {
+  // 前の確認で積もったお知らせが、次に押すボタンを隠さないように
+  try { await page.evaluate(() => document.querySelectorAll(".toast").forEach((t) => t.remove())); } catch { /* 画面が無い */ }
   try {
     const detail = await fn();
     record(id, title, true, detail || "");
@@ -35,14 +78,16 @@ async function check(id, title, fn) {
 }
 function expect(cond, msg) { if (!cond) throw new Error(msg); }
 
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ["--no-proxy-server"] });
-const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, acceptDownloads: false });
-let page = await ctx.newPage();
 page.on("pageerror", (e) => pageErrors.push(String(e)));
 // 断り(4xx)は画面が知らせる正しい動きなので、ブラウザの「資源の読み込み失敗」は数えない
 page.on("console", (m) => { if (m.type() === "error" && !m.text().startsWith("Failed to load resource")) pageErrors.push("console: " + m.text()); });
 
-const go = async (p) => { await page.goto(`${base}${p}?t=${token}`, { waitUntil: "networkidle" }); };
+const go = async (p) => {
+  await page.goto(`${base}${p}`, { waitUntil: "load" });
+  await page.waitForFunction(() => window.APP && document.querySelector("#quit[data-wired]"));
+  await page.waitForTimeout(400);
+  token = await page.evaluate(() => window.APP.token);
+};
 async function toastAfter(action, timeout = 5000) {
   // 出ているお知らせに印を付けてから押し、印の無いお知らせを待つ(古いものは数が増えると消えるので、数では数えない)
   await page.evaluate(() => document.querySelectorAll(".toast").forEach((t) => { t.dataset.seen = "1"; }));
@@ -345,7 +390,7 @@ await check("S02", "原紙: 使えないものは断り、使えるものは保�
   return `${t1} / ${t2}`;
 });
 await check("S03", "出力フォルダ: 書けない場所は断り、書ける場所は保存", async () => {
-  await page.fill("#outputDir", "/proc/書けない");
+  await page.fill("#outputDir", path.join(work, "memo.txt", "書けない"));
   const t1 = await toastAfter(() => page.click("#saveFiles"));
   expect(t1.includes("書き込めません"), t1);
   await page.fill("#outputDir", path.join(work, "out2"));
@@ -427,6 +472,24 @@ await check("S07", "この端末・状態を再確認", async () => {
   return "ok";
 });
 
+await check("D01", "保存していない変更: 欄を変えると止めない・戻す/保存すると止められる(連携契約 v1)", async () => {
+  await go("/settings");
+  await page.click("#tab-files");
+  await page.waitForTimeout(1500);
+  expect(appState() === "ready", `開いただけで ${appState()}`);
+  await page.selectOption("#pitch", { label: "3行空け" });
+  let st = "";
+  for (let i = 0; i < 20 && (st = appState()) !== "busy"; i++) await sleep(300);
+  expect(st === "busy", `変えたのに ${st}`);
+  const r = cli("--stop");
+  expect(r.code === 3 && exited === null, `--stop: ${r.code} ${r.out}`);
+  await page.selectOption("#pitch", { label: "1行空け" });
+  await toastAfter(() => page.click("#saveDefaults"));
+  for (let i = 0; i < 20 && (st = appState()) !== "ready"; i++) await sleep(300);
+  expect(st === "ready", `保存したのに ${st}`);
+  return r.out;
+});
+
 // ------------------------------------------------------------------ 画面の移り変わり
 await check("N01", "レールで移っても画面のボタンが動く(書式変換 ⇄ 設定)", async () => {
   await page.click(".rail a[href='/convert']");
@@ -454,15 +517,15 @@ await check("N03", "画面の中のエラーが1つも出ていない", async ()
 await check("Q01", "終了ボタン → 終了しました・サーバが止まる", async () => {
   await go("/convert");
   const t = await toastAfter(() => page.click("#quit"));
-  await page.waitForFunction(() => document.body.textContent.includes("終了しました"), null, { timeout: 5000 });
-  await page.waitForTimeout(2500);
-  let alive = true;
-  try { await fetch(`${base}/api/health`); } catch { alive = false; }
-  expect(!alive, "終了後もサーバが応答している");
+  if (!windowMode) await page.waitForFunction(() => document.body.textContent.includes("終了しました"), null, { timeout: 5000 });
+  for (let i = 0; i < 40 && exited === null; i++) await sleep(250);
+  expect(exited === 0, `終了後の状態: ${exited}`);
+  expect(appState() === "stopped", "終了後も「動いています」");
   return t;
 });
 
-await browser.close();
+try { await browser.close(); } catch { /* 窓はもう無い */ }
+if (exited === null) { cli("--stop", "--force"); await sleep(1500); if (exited === null) app.kill(); }
 fs.writeFileSync(path.join(out, "e2e_results.json"), JSON.stringify(results, null, 1));
 const failed = results.filter((r) => !r.ok);
 console.log(`\n${results.length - failed.length}/${results.length} passed`);
