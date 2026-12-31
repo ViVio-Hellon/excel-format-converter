@@ -156,7 +156,9 @@ fn small_functions_answer_the_same() {
     each("col", &|v| json!(placer::col_letter(v.as_i64().unwrap())));
     each("seconds", &|v| json!(timing::seconds_text(v.as_f64().unwrap())));
     each("excluded", &|v| json!(rules::sheet_excluded(s(v))));
-    each("stem", &|v| json!(service::output_path(Path::new(s(v)), Path::new("/nowhere"), "20261002_090507").file_name().unwrap().to_string_lossy()));
+    // 見本は Linux の Python のもの。Windows では Python も "x:" をドライブと読み、名前は "y?" だけになる
+    let stem = |v: &Value| if cfg!(windows) { s(v).replace("x:y", "x_y") } else { s(v).to_string() };
+    each("stem", &|v| json!(service::output_path(Path::new(&stem(v)), Path::new("/nowhere"), "20261002_090507").file_name().unwrap().to_string_lossy()));
     each("screen", &|v| json!(log_view::screen_of(s(v))));
     each("clean_path", &|v| json!(trace::clean_path(s(v))));
     each("summarize", &|v| trace::summarize(v, 0));
@@ -220,7 +222,7 @@ fn template_is_read_the_same() {
         if let Some(b) = c["b64"].as_str() {
             std::fs::write(&p, base64::engine::general_purpose::STANDARD.decode(b).unwrap()).unwrap();
         }
-        let got: Vec<String> = format_converter::settings::template_problems(&p).iter().map(|x| x.replace(&dir.path().display().to_string(), "{DIR}")).collect();
+        let got: Vec<String> = format_converter::settings::template_problems(&p).iter().map(|x| x.replace(&dir.path().display().to_string(), "{DIR}").replace("{DIR}\\", "{DIR}/")).collect();
         assert_eq!(json!(got), c["want"], "{}", c["name"]);
     }
 }

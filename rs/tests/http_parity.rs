@@ -6,7 +6,7 @@
 
 use axum::body::Body;
 use axum::http::Request;
-use format_converter::{app_main, control, jobs, web};
+use format_converter::{app_main, control, jobs, logging, web};
 use regex::Regex;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
@@ -113,6 +113,9 @@ async fn screens_and_api_answer_the_same() {
     let day = chrono::Local::now().format("%Y%m%d").to_string();
     let fill = |s: &str| s.replace("{ROOT}", &root).replace("{APP}", &app).replace("{TODAY}", &day);
     let back = |s: &str| s.replace(&root, "{ROOT}").replace(&app, "{APP}").replace(&day, "{TODAY}");
+    // 見本を取った PC の名前(vm)と家のフォルダ(/root)に読み替える
+    let (host, home) = (logging::host_name(), format!("\"{}\"", std::env::var("HOME").unwrap()));
+    let here = |s: &str| s.replace(&home, "\"/root\"").replace(&format!(">{host}<"), ">vm<").replace(&format!("\"pc_name\":\"{host}\""), "\"pc_name\":\"vm\"");
     let write = |f: &Value| {
         let p = PathBuf::from(fill(f["path"].as_str().unwrap()));
         std::fs::create_dir_all(p.parent().unwrap()).unwrap();
@@ -212,7 +215,7 @@ async fn screens_and_api_answer_the_same() {
         if got.is_ascii() != want_body.is_ascii() {
             bad.push(format!("{name}: ASCII だけの書き方が違う"));
         }
-        let (g, w) = (show(&got), show(want_body));
+        let (g, w) = (show(&here(&got)), show(want_body));
         if g != w {
             bad.push(format!("{name}: 本文{}", first_gap(&g, &w)));
         }
