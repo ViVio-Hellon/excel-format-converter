@@ -1,4 +1,5 @@
 <title>作業標準転記 解析と移植方針</title>
+<meta name="claude:search" content="旧書式の作業標準書を新書式の原紙へ転記する VBA の解析報告。判定ロジック、残すべき癖、照合結果、Python 版の記録、いまの Rust 版の全体像を章ごとに読む文書。左に目次、右に罫線の表が並ぶ帳票風の見た目。">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=BIZ+UDGothic&display=swap">
 <style>
 /* レイアウト: 左に目次レール、右に帳票風の本文。帳票(作業標準書)の罫線と朱印の色を借りる */
@@ -147,18 +148,19 @@ code{overflow-wrap:anywhere}
     <li><a href="#s21"><span class="num">22</span>ログの置き場所と名前（0.2.2）</a></li>
     <li><a href="#s22"><span class="num">23</span>スリープ復帰・タブ休止の自動終了（0.2.3）</a></li>
     <li><a href="#s23"><span class="num">24</span>残ったロックと使い回された PID（0.2.4）</a></li>
+    <li><a href="#s24"><span class="num">25</span>いまの姿（Rust 0.3.0）</a></li>
   </ol>
 </nav>
 
 <main>
 <header class="title">
-  <span class="stamp">Excel確認待ち</span>
+  <span class="stamp">実機確認待ち</span>
   <h1>作業標準転記 解析と移植方針</h1>
-  <p class="sub">旧書式の作業標準書（Excel）を新書式 Z512-R01 の原紙へ転記する VBA の全体像、残すべき業務ルール、不明点、Python Web 化の方針案</p>
+  <p class="sub">旧書式の作業標準書（Excel）を新書式 Z512-R01 の原紙へ転記する VBA の全体像と、残すべき業務ルール。いまは Rust の EXE 1 つで動く（<a href="#s24">いまの姿</a>）</p>
   <div class="meta">
     <span>解析対象: frmMode.frm / frmMode.frx / modJisTransfer.bas / ExportSheet.bas / 【◇】汎用.bas</span>
-    <span>更新: 2026-10-05（0.2.0 本物の Excel で一致を確認・速くした・中断ボタン・時間の測定）</span>
-    <span>状態: <strong>0.2.0</strong>（excel-format-converter ブランチ claude/magical-shannon-zis4ts）。<strong>Windows の本物の Excel で 7-1-2・11-3-1 の出力が期待と一致</strong>。画面の通し試験 30/30・Python の試験 129 件（Excel ブリッジを Wine で最後まで動かす試験を含む）が合格。判定は VBA 実出力4冊と全一致。<strong>Excel を動かす部分は Windows での確認待ち</strong></span>
+    <span>更新: 2027-01-01（0.3.0 Rust の EXE に切り替え）</span>
+    <span>状態: <strong>0.3.0</strong>。判定は VBA の実出力 4 冊と一致。<strong>本物の Excel での確認は実機待ち</strong></span>
   </div>
 </header>
 
@@ -1548,6 +1550,64 @@ flowchart LR
   <p class="note">試験は本物の子プロセスで 9 場面（<code>tests/test_stale_lock.py</code>）。全体 143 件合格。Windows の本物の再起動での確認は、PC でお願いします。</p>
 </section>
 
-<footer>作業標準転記（VBA）解析報告 / 2026-10-05（0.2.0）/ 解析対象 VBA 5 ファイル・3,147 行、原紙1冊、旧書式4冊、VBA 実出力4冊</footer>
+<section id="s24">
+  <h2><span class="num">25</span>いまの姿: Rust の EXE 1 つ（0.3.0）</h2>
+  <div class="callout ok"><p><strong>要点:</strong> Python をやめ、<code>ExcelFormatConverter.exe</code> 1 つにしました。画面・判定・帳票・保存先・データの形は変えていません。ラインPC に Python も追加の部品も要りません。<strong>本物の Excel での確認は実機待ちです。</strong></p></div>
+  <p class="small">この章より前（1〜24）は、VBA の解析と Python 版（0.2.4 まで）の記録です。Python のファイル名が出てきますが、いまのリポジトリにはありません（ブランチ <code>before-rust</code> に残しています）。</p>
+
+  <h3>全体像</h3>
+  <div class="grid2">
+    <div class="card"><h4>① 入口</h4><ul>
+      <li>引数なし: Tauri の窓。待ち受けポートを開かない</li>
+      <li><code>--browser</code>: ブラウザ版。127.0.0.1 の空いているポートを OS が選ぶ</li>
+      <li>ランチャー: 連携契約 v1（<code>--status</code> <code>--stop</code> など）</li></ul></div>
+    <div class="card"><h4>② 画面</h4><ul>
+      <li>HTML・CSS・JavaScript は前と同じもの（EXE に埋め込み）</li>
+      <li>書式変換・設定・記録</li>
+      <li>ダウンロードは使わない。決めた保存先へ直接書く</li></ul></div>
+    <div class="card"><h4>③ 判定（Rust）</h4><ul>
+      <li>見出し探し・ページ・明細・AB分担・和暦・配置計画・転記ログ</li>
+      <li>VBA の実出力 4 冊と、値・書体・結合・印刷範囲・改ページ・転記ログを照合</li></ul></div>
+    <div class="card"><h4>④ Excel</h4><ul>
+      <li>EXE → cscript → VBScript（<code>bridge.vbs</code>）→ Excel.Application</li>
+      <li>処理の中身は前のまま。中断と時間切れも同じ</li></ul></div>
+  </div>
+
+  <h3>前と後</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>項目</th><th>前（Python 0.2.4）</th><th>後（Rust 0.3.0）</th></tr></thead>
+    <tbody>
+      <tr><td>動かすのに要るもの</td><td>Python・Flask・waitress・Excel</td><td>Excel（窓は WebView2 も）</td></tr>
+      <tr><td>ポート</td><td>8753〜8756</td><td>固定なし（窓は待ち受けない）</td></tr>
+      <tr><td>設定・出力・記録の場所</td><td colspan="2"><code>%LOCALAPPDATA%\ExcelFormatConverter\</code>（同じ。前の版のデータをそのまま読む）</td></tr>
+      <tr><td>Store 版 Python のデータ</td><td>別の場所へ振り替わっていた</td><td>最初の起動で 1 回だけ写す（無いファイルだけ。元は残す）</td></tr>
+      <tr><td>自動終了</td><td>表 90 秒</td><td>表 3 分・裏 12 時間・閉じて 8 秒（契約 v1）。転記中は終わらない</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>確かめたこと</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>確かめ</th><th>内容</th><th>結果</th></tr></thead>
+    <tbody>
+      <tr><td>VBA の実出力との照合</td><td>4 冊（違いは承認済みの D2・D5 だけ）</td><td><span class="pill ok">一致</span></td></tr>
+      <tr><td>Python 版の答えとの照合</td><td>画面と API 92 要求の応答と、残ったファイル</td><td><span class="pill ok">一致</span></td></tr>
+      <tr><td>連携契約 v1</td><td>Windows で窓・ブラウザ版の両方（<code>contract_check.ps1 -Strict</code>）</td><td><span class="pill ok">23 / 23</span></td></tr>
+      <tr><td>画面の操作</td><td>Windows・Python の無い状態。ブラウザ版と窓</td><td><span class="pill ok">各 31 / 31</span></td></tr>
+      <tr><td>前の版のデータの引き継ぎ</td><td>0.2.4 が残したデータで起動（設定・出力・前回の結果・処理の一覧）</td><td><span class="pill ok">合格</span></td></tr>
+      <tr><td>本物の Excel での転記</td><td>GitHub の Windows に Excel が無く、VBScript の代役で確認</td><td><span class="pill warn">実機待ち</span></td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>実機で確かめてほしいこと</h3>
+  <ol>
+    <li>7-1-2 などの 4 冊を転記し、0.2.4 の出力と見比べる（値・書体・印刷範囲・写真と図）</li>
+    <li>転記の途中で中断し、Excel がタスクマネージャーに残らないか見る</li>
+    <li>窓が開くか見る。開かない PC（WebView2 なし）は <code>Start.vbs</code> でブラウザ版を使う</li>
+    <li>0.2.4 を使っていた PC で、設定と転記済みの一覧が出るか見る</li>
+    <li>共有フォルダに置いた EXE が、警告やウイルス対策で止められないか見る</li>
+  </ol>
+</section>
+
+<footer>作業標準転記（VBA）解析報告 / 2027-01-01（0.3.0）/ 解析対象 VBA 5 ファイル・3,147 行、原紙1冊、旧書式4冊、VBA 実出力4冊</footer>
 </main>
 </div>
